@@ -14,9 +14,8 @@ function NavBar() {
           to="/"
           className="text-white text-lg font-semibold tracking-wide"
         >
-          AusRentals
+          Aussie Rentals
         </NavLink>
-
         <div className="flex items-center gap-6">
           <NavLink to="/" end className={linkClassName}>
             Home
