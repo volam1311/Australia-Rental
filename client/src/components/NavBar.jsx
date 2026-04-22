@@ -1,5 +1,4 @@
 import { NavLink, Link } from "react-router-dom";
-
 function NavBar() {
   const linkClassName = ({ isActive }) =>
     [
