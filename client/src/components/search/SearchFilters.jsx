@@ -27,6 +27,16 @@ function SearchFilters({
     <section className="mt-8 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <label className="block">
+          <span className="text-sm font-medium text-gray-700">Title</span>
+          <input
+            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+            value={filters.title}
+            onChange={(e) => updateFilter("title", e.target.value)}
+            placeholder="e.g. studio (partial match)"
+          />
+        </label>
+
+        <label className="block">
           <span className="text-sm font-medium text-gray-700">State</span>
           <select
             className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
