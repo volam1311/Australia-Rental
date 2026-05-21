@@ -1,12 +1,11 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AuthForm from "../components/auth/AuthForm";
 import { Link } from "react-router-dom";
-
-const API_URL = "http://4.237.58.241:3000";
-const STORAGE_KEY = "cab230_auth_token";
+import { useAuth } from "../contexts/AuthContext";
 
 function Login() {
+  const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from?.pathname || "/";
@@ -14,40 +13,58 @@ function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState({ loading: false, error: "" });
+  const REGISTER_SUCCESS_KEY = "cab230_register_success_message";
+  const registerSuccessMessage = useMemo(() => {
+    const qs = new URLSearchParams(location.search || "");
+    const viaQueryParam = qs.get("registered") === "1";
+    const stateMessage =
+      typeof location.state?.message === "string" ? location.state.message.trim() : "";
+    if (stateMessage) return stateMessage;
+    if (viaQueryParam) {
+      return "Registration successful. You can log in with your email and password.";
+    }
+    try {
+      const stored = sessionStorage.getItem(REGISTER_SUCCESS_KEY);
+      return typeof stored === "string" ? stored.trim() : "";
+    } catch {
+      return "";
+    }
+  }, [location.search, location.state]);
+
+  useEffect(() => {
+    if (registerSuccessMessage) {
+      try {
+        sessionStorage.removeItem(REGISTER_SUCCESS_KEY);
+      } catch {
+        // ignore
+      }
+      const qs = new URLSearchParams(location.search || "");
+      if (qs.get("registered") === "1") {
+        qs.delete("registered");
+      }
+      const nextState = { ...location.state };
+      delete nextState.message;
+      const keys = Object.keys(nextState);
+      navigate(location.pathname, {
+        replace: true,
+        state: keys.length ? nextState : {},
+        search: qs.toString() ? `?${qs.toString()}` : "",
+      });
+    }
+  }, [
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+    registerSuccessMessage,
+  ]);
 
   async function onSubmit(e) {
     e.preventDefault();
     setStatus({ loading: true, error: "" });
     try {
-      const res = await fetch(`${API_URL}/user/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-
-      if (!res.ok) {
-        let message = "";
-        try {
-          const payload = await res.json();
-          message = payload?.message || "";
-        } catch {
-          // ignore
-        }
-        if (res.status === 401 || res.status === 403) {
-          throw new Error(message || "Invalid email or password");
-        }
-        throw new Error(message || `HTTP error: ${res.status}`);
-      }
-      const data = await res.json();
-      if (!data?.token) throw new Error("Login did not return a token");
-
-      // mentor-style simple key + keep your existing key
-      localStorage.setItem("token", data.token);
-      localStorage.setItem(STORAGE_KEY, data.token);
-
-      // simplest way to make RequireAuth see the new token immediately
+      await login({ email, password });
       navigate(from, { replace: true });
-      window.location.reload();
     } catch (err) {
       setStatus({ loading: false, error: err?.message || "Login failed" });
       return;
@@ -81,6 +98,7 @@ function Login() {
         loading={status.loading}
         error={status.error}
         passwordAutoComplete="current-password"
+        successMessage={registerSuccessMessage}
       />
     </>
   );
