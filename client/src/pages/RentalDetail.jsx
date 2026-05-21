@@ -26,8 +26,15 @@ export default function RentalDetail() {
     async function load() {
       setLoading(true);
       setError("");
+      setRental(null);
       try {
+        // Guard against invalid URLs like /rentals/abc
+        const numericId = Number(id);
+        if (!id || !Number.isInteger(numericId) || numericId <= 0) {
+          throw new Error("Invalid rental id.");
+        }
         const res = await fetch(`${API_URL}/rentals/${encodeURIComponent(id)}`);
+        if (res.status === 404) throw new Error("Rental not found.");
         if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
         const data = await res.json();
         if (!alive) return;
@@ -49,6 +56,11 @@ export default function RentalDetail() {
     let alive = true;
     async function loadMyRating() {
       if (!isAuthed) {
+        setMyRating(null);
+        return;
+      }
+      const numericId = Number(id);
+      if (!id || !Number.isInteger(numericId) || numericId <= 0) {
         setMyRating(null);
         return;
       }

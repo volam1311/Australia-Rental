@@ -25,6 +25,18 @@ export default function RatedRentals() {
   const [rentalById, setRentalById] = useState({});
 
   useEffect(() => {
+    setPage(1);
+    setPayload({ data: [], pagination: null });
+    setRentalById({});
+    setError("");
+  }, [token, isAuthed]);
+
+  useEffect(() => {
+    if (!isAuthed || !token) {
+      setLoading(false);
+      return;
+    }
+
     let alive = true;
     async function load() {
       setLoading(true);
@@ -32,7 +44,7 @@ export default function RatedRentals() {
       try {
         const res = await fetch(`${API_URL}/ratings?page=${encodeURIComponent(page)}`, {
           method: "GET",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
         const p = await res.json();
@@ -63,7 +75,11 @@ export default function RatedRentals() {
         }
       } catch (err) {
         if (!alive) return;
-        setError(err?.message || "Failed to load ratings");
+        if (err?.message?.includes("401") || err?.message?.includes("403")) {
+          setError("Your session has expired. Please log in again.");
+        } else {
+          setError(err?.message || "Failed to load ratings");
+        }
         setPayload({ data: [], pagination: null });
       } finally {
         if (alive) setLoading(false);
@@ -72,6 +88,29 @@ export default function RatedRentals() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, token, isAuthed]);
+
+  const rows = useMemo(() => {
+    return (payload.data || []).map((x) => {
+      const rental = rentalById[x.rentalId];
+      return { ...x, rental };
+    });
+  }, [payload.data, rentalById]);
+
+  const pagination = payload.pagination;
+  const prevPage =
+    pagination?.prevPage ??
+    pagination?.previousPage ??
+    (Number.isFinite(pagination?.currentPage) && pagination.currentPage > 1
+      ? pagination.currentPage - 1
+      : null);
+  const nextPage =
+    pagination?.nextPage ??
+    pagination?.followingPage ??
+    (Number.isFinite(pagination?.currentPage) &&
+    Number.isFinite(pagination?.totalPages) &&
+    pagination.currentPage < pagination.totalPages
+      ? pagination.currentPage + 1
+      : null);
 
   if (!isAuthed) {
     return (
@@ -83,15 +122,6 @@ export default function RatedRentals() {
       </main>
     );
   }
-
-  const rows = useMemo(() => {
-    return (payload.data || []).map((x) => {
-      const rental = rentalById[x.rentalId];
-      return { ...x, rental };
-    });
-  }, [payload.data, rentalById]);
-
-  const pagination = payload.pagination;
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-10">
@@ -168,16 +198,16 @@ export default function RatedRentals() {
           <button
             type="button"
             className="rounded-md border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-50 disabled:opacity-50"
-            disabled={!pagination?.prevPage || loading}
-            onClick={() => setPage(pagination.prevPage)}
+            disabled={!prevPage || loading}
+            onClick={() => setPage(prevPage)}
           >
             Prev
           </button>
           <button
             type="button"
             className="rounded-md border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-50 disabled:opacity-50"
-            disabled={!pagination?.nextPage || loading}
-            onClick={() => setPage(pagination.nextPage)}
+            disabled={!nextPage || loading}
+            onClick={() => setPage(nextPage)}
           >
             Next
           </button>
