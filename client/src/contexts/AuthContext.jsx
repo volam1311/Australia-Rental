@@ -62,6 +62,7 @@ export function AuthProvider({ children }) {
 
   function logout() {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem("token");
     localStorage.removeItem(EMAIL_KEY);
     setToken("");
     setEmail("");
@@ -77,8 +78,8 @@ export function AuthProvider({ children }) {
 
 //eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
-  return ctx;
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used within AuthProvider");
+  return context;
 }
 
