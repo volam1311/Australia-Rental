@@ -3,14 +3,24 @@ function PaginationControls({
   loading,
   onPrev,
   onNext,
+  visibleCount,
+  clientFiltered,
 }) {
+
   return (
     <div className="mt-4 flex items-center justify-between text-sm text-gray-700">
       <div>
         {pagination ? (
-          <span>
-            Showing {pagination.from}-{pagination.to} of {pagination.total}
-          </span>
+          clientFiltered ? (
+            <span>
+              Showing {visibleCount} result{visibleCount === 1 ? "" : "s"} (filtered
+              on this page)
+            </span>
+          ) : (
+            <span>
+              Showing {pagination.from}-{pagination.to} of {pagination.total}
+            </span>
+          )
         ) : (
           <span />
         )}
