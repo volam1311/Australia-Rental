@@ -1,0 +1,72 @@
+import * as ratingService from "../services/ratingServices.js";
+import {buildPagination, parsePage} from "../utils/paginationUtil.js";
+import {rejectAnyQuery} from "../utils/validationUtil.js";
+
+export async function debugEraseRatings(req,res){
+    await ratingService.eraseAllRatings();
+    res.json({message: "All ratings has successfully beenerased"});
+}
+
+export async function listUserRatings(req,res){
+    const allowed = new Set(["page"])
+    const unknown = Object.keys(req.query).filter((key) => !allowed.has(key));
+    if (unknown.length > 0){
+        return res.status(400).json({
+            error: true,
+            message: `Invalid query parameters: ${unknown.join(", ")}. Query parameters are not permitted.`,
+        });
+    }
+    const page = parsePage(req.query, res);
+    if (page === null){
+        return;
+    }
+    const perPage = 20;
+    const {data, total} = await ratingService.getUserRating(req.user.email, page, perPage);
+    res.json({data, pagination: buildPagination(total, page, perPage)});
+}
+
+export async function getRentalRating(req,res){
+    if(!rejectAnyQuery(req.query,res)){
+        return;
+    }
+    const rentalId = Number(req.params.id);
+    const rating = await ratingService.getUserRatingForRental(req.user.email, rentalId);
+    if(!rating){
+        return res.status(404).json({
+            error: true,
+            message:"No rating exists with this rental ID."
+        })
+    }
+    res.json(rating);
+}
+
+export async function postRentalRating(req,res){
+    const rentalId = Number(req.params.id);
+    if(!(await ratingService.rentalExists(rentalId))){
+        return res.status(404).json({
+            error: true,
+            message:"No rental exists with this ID."
+        })
+    }
+    const {rating, comment} = req.body || {};
+    if(!Number.isInteger(rating) || rating < 1 || rating > 5){
+        return res.status(400).json({
+            error: true,
+            message:"Invalid rating. Rating must be an integer value between 1 and 5."
+        })
+    }
+    if (comment !== undefined)
+    {
+        if (typeof comment !== "string" || comment.length < 1 || comment.length >2000){
+            return res.status(400).json({
+            error: true,
+            message: "Invalid comment. Comment must be a string between 1 and 2000 characters."
+        })
+    }
+    }
+    const saved = await ratingService.upsertRating(req.user.email, rentalId, rating, comment);
+    res.status(201).json(saved);
+}
+
+
+
