@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express"
 import cors from "cors"
 import fs from "fs"
@@ -7,6 +8,7 @@ import { fileURLToPath } from "url"
 import swaggerUi from "swagger-ui-express"
 import swaggerDocument from './src/docs/rentals-openapi.json' with { type: "json" }
 import apiRouter from "./src/index.js"
+import rateLimitMiddleware from "./src/middleware/rateLimitMiddleware.js"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -24,6 +26,7 @@ app.use(cors())
 
 app.use('/docs',swaggerUi.serve)
 app.get('/docs',swaggerUi.setup(swaggerDocument))
+app.use(rateLimitMiddleware)
 app.use(apiRouter)
 
 https.createServer(sslOptions, app).listen(PORT, () => {
