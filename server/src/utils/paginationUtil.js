@@ -1,3 +1,4 @@
+// Build the pagination
 export function buildPagination(total, page, perPage) {
     const currentPage = page;
     const lastPage = total === 0 ? 0 : Math.ceil(total / perPage);
@@ -16,6 +17,7 @@ export function buildPagination(total, page, perPage) {
     };
   }
   
+  // Parse the page parameter
   export function parsePage(query, res) {
     if (query.page === undefined) {
       return 1;

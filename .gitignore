@@ -4,3 +4,4 @@ node_modules/*
 .env
 **/node_modules/
 dump.sql
+.DS_Store

@@ -4,6 +4,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 
 const router = Router();
 
+// Routes for rental API endpoints
 router.get("/states", asyncHandler(rentalsController.getStates));
 router.get("/property-types", asyncHandler(rentalsController.getPropertyTypes));
 router.get("/search", asyncHandler(rentalsController.search));

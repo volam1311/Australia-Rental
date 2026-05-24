@@ -2,6 +2,7 @@ import db from "../config/database.js";
 import bcrypt from "bcrypt"
 import {signToken} from "../middleware/authMiddleware.js";
 
+// format the date of birth
 function formatDob(value)
 {
     if (typeof value === "string") {
@@ -16,6 +17,7 @@ function formatDob(value)
     return value;
 }
 
+// Format the profile
 export function formatProfile(user, includePrivate) {
     const profile = {
       email: user.email,
@@ -31,15 +33,18 @@ export function formatProfile(user, includePrivate) {
     return profile;
   }
   
+  // Find a user by email
   export async function findUserByEmail(email) {
     return db("users").where("email", email).first();
   }
   
+  // Register a user, hash the password with bcrypt before storing
   export async function registerUser(email, password) {
     const hashedPassword = await bcrypt.hash(password, 10);
     await db("users").insert({ email, password: hashedPassword });
   }
   
+  // User login with signed
   export async function loginUser(email, password, expiresInSeconds) {
     const user = await findUserByEmail(email);
     if (!user || !(await bcrypt.compare(password, user.password))) {

@@ -2,11 +2,13 @@ import * as ratingService from "../services/ratingServices.js";
 import {buildPagination, parsePage} from "../utils/paginationUtil.js";
 import {rejectAnyQuery} from "../utils/validationUtil.js";
 
+// Erase all ratings from the database
 export async function debugEraseRatings(req,res){
     await ratingService.eraseAllRatings();
     res.json({message: "All ratings successfully erased."});
 }
 
+// List all the ratings for a user with pagination
 export async function listUserRatings(req,res){
     const allowed = new Set(["page"])
     const unknown = Object.keys(req.query).filter((key) => !allowed.has(key));
@@ -25,6 +27,7 @@ export async function listUserRatings(req,res){
     res.json({data, pagination: buildPagination(total, page, perPage)});
 }
 
+// Get a rating for a specific rental by user
 export async function getRentalRating(req,res){
     if(!rejectAnyQuery(req.query,res)){
         return;
@@ -40,6 +43,7 @@ export async function getRentalRating(req,res){
     res.json(rating);
 }
 
+// Post a rating for a specific rental by user
 export async function postRentalRating(req,res){
     const rentalId = Number(req.params.id);
     if(!(await ratingService.rentalExists(rentalId))){

@@ -1,9 +1,7 @@
 import db from "../config/database.js";
-import {
-  formatAverageRating,
-  formatReviewRow,
-} from "../utils/ratingFormat.js";
+import {formatAverageRating,formatReviewRow} from "../utils/ratingFormat.js";
 
+// Subquery for the ratings
 function ratingsSubquery() {
   return db("ratings")
     .select("rentalId")
@@ -13,6 +11,7 @@ function ratingsSubquery() {
     .as("ratingStats");
 }
 
+// Map the search row to the search response
 function mapSearchRow(row) {
   return {
     id: row.id,
@@ -32,6 +31,7 @@ function mapSearchRow(row) {
   };
 }
 
+// Map the detail row to the detail response
 function mapDetailRow(row, reviews) {
   return {
     title: row.title,
@@ -56,6 +56,7 @@ function mapDetailRow(row, reviews) {
   };
 }
 
+// Build the search query with search filters.
 function buildSearchQuery(filters) {
   const stats = ratingsSubquery();
   let query = db("data")
@@ -116,11 +117,13 @@ function buildSearchQuery(filters) {
   return query;
 }
 
+// Get all the states from the database
 export async function getStates() {
   const states = await db("data").distinct("state").orderBy("state", "asc");
   return states.map((row) => row.state);
 }
 
+// Get all the property types from the database
 export async function getPropertyTypes() {
   const types = await db("data")
     .distinct("propertyType")
@@ -128,6 +131,7 @@ export async function getPropertyTypes() {
   return types.map((row) => row.propertyType);
 }
 
+// Search for rentals with search filters and pagination
 export async function searchRentals(filters, sortBy, sortOrder, page, perPage) {
   let searchQuery = buildSearchQuery(filters);
   const sortColumn =
@@ -153,6 +157,7 @@ export async function searchRentals(filters, sortBy, sortOrder, page, perPage) {
   };
 }
 
+// Get a rental by ID
 export async function getRentalById(rentalId) {
   const stats = ratingsSubquery();
   const rental = await db("data")
