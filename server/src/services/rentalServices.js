@@ -171,7 +171,8 @@ export async function getRentalById(rentalId) {
 
   const reviewRows = await db("ratings")
     .where("rentalId", rentalId)
-    .orderBy("dateTime", "desc");
+    .orderBy("dateTime", "asc")
+    .orderBy("id", "asc");
 
   return mapDetailRow(rental, reviewRows.map(formatReviewRow));
 }
