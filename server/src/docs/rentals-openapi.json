@@ -815,7 +815,7 @@
         ],
         "responses": {
           "200": {
-            "description": "An array of objects containing rentalId, rating and dateTime properties. The results are limited to 20 per page. An example of one object in the array is shown below.",
+            "description": "An array of objects containing rentalId, rating, dateTime and optionally comment properties. The results are limited to 20 per page. An example of one object in the array is shown below.",
             "content": {
               "application/json": {
                 "schema": {
@@ -837,11 +837,16 @@
                           "dateTime": {
                             "type": "string",
                             "examples": ["2026-03-14T23:47:45.371Z"]
+                          },
+                          "comment": {
+                            "type": "string",
+                            "description": "Optional. Only included when the user left a comment with their rating.",
+                            "examples": ["Great location and spacious rooms."]
                           }
                         }
                       },
                       "examples": [[
-                        {"rentalId": 1, "rating": 3, "dateTime": "2026-03-11T23:47:18.496Z"},
+                        {"rentalId": 1, "rating": 3, "dateTime": "2026-03-11T23:47:18.496Z", "comment": "Quiet street and good natural light."},
                         {"rentalId": 17, "rating": 2, "dateTime": "2026-03-10T18:26:26.153Z"},
                         {"rentalId": 100, "rating": 4, "dateTime": "2026-03-13T21:51:48.752Z"},
                         {"rentalId": 1234, "rating": 3, "dateTime": "2026-03-09T17:39:35.365Z"},
@@ -996,7 +1001,7 @@
         ],
         "responses": {
           "200": {
-            "description": "An object containing rating and dateTime properties.",
+            "description": "An object containing rating, dateTime and optionally comment properties.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1009,10 +1014,15 @@
                     "dateTime": {
                       "type": "string",
                       "examples": ["2026-03-14T23:47:45.371Z"]
+                    },
+                    "comment": {
+                      "type": "string",
+                      "description": "Optional. Only included when the user left a comment with their rating.",
+                      "examples": ["Great location and spacious rooms."]
                     }
                   },
                   "examples": [
-                    {"rating": 3, "dateTime": "2026-03-11T23:47:18.496Z"}
+                    {"rating": 3, "dateTime": "2026-03-11T23:47:18.496Z", "comment": "Quiet street and good natural light."}
                   ]
                 }
               }
@@ -1123,7 +1133,7 @@
       },
       "post": {
         "tags": ["Ratings"],
-        "description": "Post a rating for the rental property with the specified id. If the rental property has already been rated by this user, the existing rating will be overwritten. This endpoint requires authorisation to use.",
+        "description": "Post a rating for the rental property with the specified id. If the rental property has already been rated by this user, the existing rating will be overwritten. An optional comment may be included with the rating. This endpoint requires authorisation to use.",
         "parameters": [
           {
             "name": "id",
@@ -1141,16 +1151,24 @@
           }
         ],
         "requestBody": {
-          "description": "An object containing an integer from 1-5 indicating the rating to be given to the rental property.",
+          "description": "An object containing an integer from 1-5 indicating the rating to be given to the rental property. A comment may optionally be included.",
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": ["rating"],
                 "properties": {
                   "rating": {
                     "type": "integer",
                     "enum": [1, 2, 3, 4, 5]
+                  },
+                  "comment": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "Optional comment to accompany the rating. If omitted, no comment is stored.",
+                    "examples": ["Great location and spacious rooms."]
                   }
                 }
               }
@@ -1159,7 +1177,7 @@
         },
         "responses": {
           "201": {
-            "description": "Upon successfully rating the rental. An object containing rating and dateTime properties.",
+            "description": "Upon successfully rating the rental. An object containing rating, dateTime and optionally comment properties.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1172,31 +1190,53 @@
                     "dateTime": {
                       "type": "string",
                       "examples": ["2026-03-14T23:47:45.371Z"]
+                    },
+                    "comment": {
+                      "type": "string",
+                      "description": "Optional. Only included when a comment was provided with the rating.",
+                      "examples": ["Great location and spacious rooms."]
                     }
                   },
                   "examples": [
-                    {"rating": 3, "dateTime": "2026-03-11T23:47:18.496Z"}
+                    {"rating": 3, "dateTime": "2026-03-11T23:47:18.496Z", "comment": "Quiet street and good natural light."}
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid rating.",
+            "description": "Invalid rating request.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "boolean",
-                      "examples": [true]
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Invalid rating. Rating must be an integer value between 1 and 5."]
+                        }
+                      }
                     },
-                    "message": {
-                      "type": "string",
-                      "examples": ["Invalid rating. Rating must be an integer value between 1 and 5."]
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Invalid comment. Comment must be a string between 1 and 2000 characters."]
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
               }
             }
@@ -1465,6 +1505,355 @@
                     "message": {
                       "type": "string",
                       "examples": ["Incorrect email or password"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string",
+                  "examples": ["Too many requests, please try again later."]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/profile/{email}": {
+      "get": {
+        "tags": ["Users"],
+        "description": "Returns the profile for the user with the specified email address. Public fields (email, firstName and lastName) are always returned. If a valid JWT is supplied for the same user (via the Authorize button), private fields (dob and address) are also included in the response.",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "path",
+            "description": "The email address of the user whose profile is being requested.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": ["mike@gmail.com"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user's profile. Private fields are only included when the request is authorised for the same user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "examples": ["mike@gmail.com"]
+                    },
+                    "firstName": {
+                      "type": ["string", "null"],
+                      "examples": ["Mike"]
+                    },
+                    "lastName": {
+                      "type": ["string", "null"],
+                      "examples": ["Smith"]
+                    },
+                    "dob": {
+                      "type": ["string", "null"],
+                      "examples": ["1990-01-15"]
+                    },
+                    "address": {
+                      "type": ["string", "null"],
+                      "examples": ["123 Example Street, Brisbane QLD 4000"]
+                    }
+                  },
+                  "examples": [
+                    {
+                      "email": "mike@gmail.com",
+                      "firstName": "Mike",
+                      "lastName": "Smith",
+                      "dob": "1990-01-15",
+                      "address": "123 Example Street, Brisbane QLD 4000"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [true]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": ["User not found"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string",
+                  "examples": ["Too many requests, please try again later."]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Users"],
+        "description": "Updates the profile for the user with the specified email address. This endpoint requires authorisation and the JWT must belong to the same user as the email in the path.",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "path",
+            "description": "The email address of the user whose profile is being updated.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": ["mike@gmail.com"]
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "The profile fields to update. All fields are required.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "firstName": {
+                    "type": "string",
+                    "examples": ["Mike"]
+                  },
+                  "lastName": {
+                    "type": "string",
+                    "examples": ["Smith"]
+                  },
+                  "dob": {
+                    "type": "string",
+                    "examples": ["1990-01-15"]
+                  },
+                  "address": {
+                    "type": "string",
+                    "examples": ["123 Example Street, Brisbane QLD 4000"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile successfully updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "examples": ["mike@gmail.com"]
+                    },
+                    "firstName": {
+                      "type": ["string", "null"],
+                      "examples": ["Mike"]
+                    },
+                    "lastName": {
+                      "type": ["string", "null"],
+                      "examples": ["Smith"]
+                    },
+                    "dob": {
+                      "type": ["string", "null"],
+                      "examples": ["1990-01-15"]
+                    },
+                    "address": {
+                      "type": ["string", "null"],
+                      "examples": ["123 Example Street, Brisbane QLD 4000"]
+                    }
+                  },
+                  "examples": [
+                    {
+                      "email": "mike@gmail.com",
+                      "firstName": "Mike",
+                      "lastName": "Smith",
+                      "dob": "1990-01-15",
+                      "address": "123 Example Street, Brisbane QLD 4000"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid update request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Request body incomplete: firstName, lastName, dob and address are required."]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Request body invalid: firstName, lastName and address must be strings only."]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Invalid input: dob must be a real date in format YYYY-MM-DD."]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Invalid input: dob must be a date in the past."]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized. Click on 'Schema' below to see the possible error responses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Authorization header ('Bearer token') not found"]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["JWT token has expired"]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Invalid JWT token"]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [true]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": ["Forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [true]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": ["User not found"]
                     }
                   }
                 }

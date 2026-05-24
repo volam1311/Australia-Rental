@@ -7,7 +7,7 @@ const router = Router();
 
 router.post("/register", asyncHandler(userController.register));
 router.post("/login", asyncHandler(userController.login));
-router.post("/debug-login", asyncHandler(userController.debugLogin));
+router.post("/debugLogin", asyncHandler(userController.debugLogin));
 router.get("/profile/:email", asyncHandler(userController.getProfile));
 router.put("/profile/:email", asyncHandler(userController.updateProfile));
 
