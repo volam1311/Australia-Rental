@@ -5,6 +5,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 
 const router = Router();
 
+// Routes for rating API endpoints
 router.post("/debugEraseRatings", asyncHandler(ratingController.debugEraseRatings));
 router.get("/",requireAuth, asyncHandler(ratingController.listUserRatings));
 router.get("/rentals/:id",requireAuth, asyncHandler(ratingController.getRentalRating));

@@ -1,6 +1,7 @@
 import * as userService from "../services/userServices.js";
 import {isValidDateString,isPastDate} from "../utils/validationUtil.js";
 
+// Register a new user
 export async function register(req, res) {
   const { email, password } = req.body || {};
   if (!email || !password) {
@@ -23,6 +24,7 @@ export async function register(req, res) {
   res.status(201).json({ message: "User created" });
 }
 
+// User login with signed token
 export async function login(req, res) {
   const { email, password } = req.body || {};
   if (!email || !password) {
@@ -44,6 +46,7 @@ export async function login(req, res) {
   res.json(result);
 }
 
+// Debug login for testing
 export async function debugLogin(req, res) {
   const { email, password } = req.body || {};
   if (!email || !password) {
@@ -65,6 +68,7 @@ export async function debugLogin(req, res) {
   res.json(result);
 }
 
+// Get a user's profile
 export async function getProfile(req, res) {
   const user = await userService.findUserByEmail(req.params.email);
   if (!user) {

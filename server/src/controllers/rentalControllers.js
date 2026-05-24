@@ -22,6 +22,7 @@ const SEARCH_PARAM_KEYS = [
   "page",
 ];
 
+// Get all the states from the database
 export async function getStates(req, res) {
   if (!rejectAnyQuery(req.query, res)) {
     return;
@@ -29,6 +30,7 @@ export async function getStates(req, res) {
   res.json(await rentalService.getStates());
 }
 
+// Get all the property types from the database
 export async function getPropertyTypes(req, res) {
   if (!rejectAnyQuery(req.query, res)) {
     return;
@@ -36,6 +38,7 @@ export async function getPropertyTypes(req, res) {
   res.json(await rentalService.getPropertyTypes());
 }
 
+// Search for rentals with search filters and pagination
 export async function search(req, res) {
   const filters = {};
   const query = req.query;
@@ -166,6 +169,7 @@ export async function search(req, res) {
   });
 }
 
+// Get a rental by ID
 export async function getById(req, res) {
   if (!rejectAnyQuery(req.query, res)) {
     return;

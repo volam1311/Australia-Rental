@@ -1,5 +1,6 @@
 import dotenv from "dotenv/config";
 
+// Configuration for the database connection
 export default {
     client: "mysql2",
     connection: {

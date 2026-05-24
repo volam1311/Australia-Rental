@@ -14,7 +14,7 @@ export const SORTABLE_FIELDS = [
     "averageRating",
     "numRatings",
   ];
-  
+  // Reject any query parameters that are not allowed like SQL injection
   export function rejectAnyQuery(query, res) {
     const keys = Object.keys(query);
     if (keys.length > 0) {

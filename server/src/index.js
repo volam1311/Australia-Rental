@@ -2,9 +2,13 @@ import Router from "express";
 import rentalRoute from "./routes/rentalRoute.js";
 import userRoute from "./routes/userRoute.js";
 import ratingRoute from "./routes/ratingRoute.js";
+
+// Create a router
 const router = Router();
 
+// Routes for API endpoints in the application
 router.use("/rentals", rentalRoute);
 router.use("/user", userRoute);
 router.use("/ratings",ratingRoute);
+
 export default router;

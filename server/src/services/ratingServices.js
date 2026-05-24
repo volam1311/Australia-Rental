@@ -1,10 +1,12 @@
 import db from "../config/database.js";
 import {formatRatingRow, formatUserRatingRow} from "../utils/ratingFormat.js";
 
+// Erase all ratings from the database
 export async function eraseAllRatings() {
     await db("ratings").del();
 }
 
+// Get all the ratings for user and pagination
 export async function getUserRating(userEmail, page, perPage){
     const baseQuery = db("ratings").where("userEmail", userEmail);
     const countResult = await baseQuery.clone().count({count: "id"}).first();
@@ -21,6 +23,7 @@ export async function getUserRating(userEmail, page, perPage){
     };
 }
 
+// Get a rating for a specific rental by user
 export async function getUserRatingForRental(userEmail, rentalId)
 {
     const rating = await db("ratings")
@@ -30,12 +33,14 @@ export async function getUserRatingForRental(userEmail, rentalId)
     return rating ? formatRatingRow(rating) : null;
 }
 
+// Check if a rental exists
 export async function rentalExists(rentalId)
 {
     const rental = await db("data").where("id", rentalId).first();
     return Boolean(rental);
 }
 
+// Upsert a rating for a specific rental by user
 export async function upsertRating(userEmail, rentalId, rating, comment)
 {
     const now = new Date();

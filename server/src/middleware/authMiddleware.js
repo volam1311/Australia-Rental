@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 
+// Parse the authorization header
 function parseAuthHeader(req)
 {
     const header = req.headers.authorization;
@@ -12,6 +13,7 @@ function parseAuthHeader(req)
     return {token: header.slice(7)};
 }
 
+// Verify the token
 function verifyToken(token){
     try {
         return jwt.verify(token, process.env.JWT_SECRET)
@@ -25,6 +27,7 @@ function verifyToken(token){
     }
 }
 
+// Send an authentication error if token is missing, malformed, expired, or invalid
 function sendAuthError(res, type, missingMessage)
 {
     if (type === "missing") {
@@ -52,6 +55,7 @@ function sendAuthError(res, type, missingMessage)
       });
 }
 
+// Require authentication for a route
 export function requireAuth(req, res, next) {
     const parsed = parseAuthHeader(req);
     if (parsed.error) {
@@ -67,6 +71,7 @@ export function requireAuth(req, res, next) {
     next();
   }
   
+  // Optional authentication for a route
   export function optionalAuth(req, res, next) {
     const parsed = parseAuthHeader(req);
     if (parsed.error === "missing") {
@@ -86,6 +91,7 @@ export function requireAuth(req, res, next) {
     next();
   }
   
+  // Sign a token for a user
   export function signToken(email, expiresInSeconds) {
     return jwt.sign({ email }, process.env.JWT_SECRET, {
       expiresIn: expiresInSeconds,
