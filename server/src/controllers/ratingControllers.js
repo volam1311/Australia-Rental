@@ -4,7 +4,7 @@ import {rejectAnyQuery} from "../utils/validationUtil.js";
 
 export async function debugEraseRatings(req,res){
     await ratingService.eraseAllRatings();
-    res.json({message: "All ratings has successfully beenerased"});
+    res.json({message: "All ratings successfully erased."});
 }
 
 export async function listUserRatings(req,res){

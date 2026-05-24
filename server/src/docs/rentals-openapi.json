@@ -656,7 +656,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns an object containing title, rent, description, propertyType, locality, latitude, longitude, postcode, state, streetAddress, suburb, bathrooms, bedrooms, parkingSpaces, agencyName, amenities, averageRating and numRatings propertiers for the queried rental.",
+            "description": "Returns an object containing title, rent, description, propertyType, locality, latitude, longitude, postcode, state, streetAddress, suburb, bathrooms, bedrooms, parkingSpaces, agencyName, amenities, averageRating, numRatings and reviews for the queried rental.",
             "content": {
               "application/json": {
                 "schema": {
@@ -733,6 +733,53 @@
                     "numRatings": {
                       "type": "integer",
                       "examples": [4]
+                    },
+                    "reviews": {
+                      "type": "array",
+                      "description": "All ratings for this rental. Empty array when there are no reviews.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rating": {
+                            "type": "integer",
+                            "examples": [4]
+                          },
+                          "user": {
+                            "type": "string",
+                            "examples": ["john.doe@example.com"]
+                          },
+                          "comment": {
+                            "type": "string",
+                            "description": "Optional. Only included when the reviewer left a comment.",
+                            "examples": ["Comfortable stay with good facilities. A few minor issues, but I would consider staying again."]
+                          },
+                          "dateTime": {
+                            "type": "string",
+                            "examples": ["2026-03-13T21:51:48.752Z"]
+                          }
+                        }
+                      },
+                      "examples": [
+                        [
+                          {
+                            "rating": 4,
+                            "user": "john.doe@example.com",
+                            "comment": "Comfortable stay with good facilities. A few minor issues, but I would consider staying again.",
+                            "dateTime": "2026-03-13T21:51:48.752Z"
+                          },
+                          {
+                            "rating": 5,
+                            "user": "jane.doe@example.com",
+                            "comment": "Excellent, especially for the price.",
+                            "dateTime": "2026-03-29T17:36:15.382Z"
+                          },
+                          {
+                            "rating": 4,
+                            "user": "t.chappell@example.com",
+                            "dateTime": "2026-04-12T08:19:28.374Z"
+                          }
+                        ]
+                      ]
                     }
                   }
                 }
@@ -1570,13 +1617,84 @@
                       "examples": ["123 Example Street, Brisbane QLD 4000"]
                     }
                   },
-                  "examples": [
+                  "examples": {
+                    "PublicProfile": {
+                      "summary": "Unauthorised or different user (public fields only)",
+                      "value": {
+                        "email": "mike@gmail.com",
+                        "firstName": "Michael",
+                        "lastName": "Jordan"
+                      }
+                    },
+                    "OwnProfile": {
+                      "summary": "Authorised as the profile owner (includes private fields)",
+                      "value": {
+                        "email": "mike@gmail.com",
+                        "firstName": "Michael",
+                        "lastName": "Jordan",
+                        "dob": "1963-02-17",
+                        "address": "123 Fake Street, Springfield"
+                      }
+                    },
+                    "NewUserProfile": {
+                      "summary": "New user with unset profile fields",
+                      "value": {
+                        "email": "notmike@gmail.com",
+                        "firstName": null,
+                        "lastName": null,
+                        "dob": null,
+                        "address": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized. Returned when an Authorization header is present but the bearer token is invalid, expired or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
                     {
-                      "email": "mike@gmail.com",
-                      "firstName": "Mike",
-                      "lastName": "Smith",
-                      "dob": "1990-01-15",
-                      "address": "123 Example Street, Brisbane QLD 4000"
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["JWT token has expired"]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Invalid JWT token"]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Authorization header is malformed"]
+                        }
+                      }
                     }
                   ]
                 }
@@ -1814,6 +1932,19 @@
                           "examples": ["Invalid JWT token"]
                         }
                       }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "boolean",
+                          "examples": [true]
+                        },
+                        "message": {
+                          "type": "string",
+                          "examples": ["Authorization header is malformed"]
+                        }
+                      }
                     }
                   ]
                 }
@@ -1854,6 +1985,145 @@
                     "message": {
                       "type": "string",
                       "examples": ["User not found"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string",
+                  "examples": ["Too many requests, please try again later."]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ratings/debugEraseRatings": {
+      "post": {
+        "tags": ["Debug"],
+        "description": "Erases every rating in the database. Used for testing. Always responds with a success message.",
+        "responses": {
+          "200": {
+            "description": "All ratings erased",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "examples": ["All ratings successfully erased."]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string",
+                  "examples": ["Too many requests, please try again later."]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/debugLogin": {
+      "post": {
+        "tags": ["Debug"],
+        "description": "Identical to /user/login except the JWT expires in 1 second. Used to test expired token handling.",
+        "requestBody": {
+          "description": "The credentials of the user to log in.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "examples": ["mike@gmail.com"]
+                  },
+                  "password": {
+                    "type": "string",
+                    "examples": ["password"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Log in successful (token expires in 1 second)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "examples": ["ajsonwebtoken"]
+                    },
+                    "tokenType": {
+                      "type": "string",
+                      "examples": ["Bearer"]
+                    },
+                    "expiresIn": {
+                      "type": "number",
+                      "examples": [1]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid log in request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [true]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": ["Request body incomplete, both email and password are required"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Log in failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [true]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": ["Incorrect email or password"]
                     }
                   }
                 }
