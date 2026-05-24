@@ -1232,7 +1232,7 @@
                         },
                         "message": {
                           "type": "string",
-                          "examples": ["Invalid comment. Comment must be a string between 1 and 2000 characters."]
+                          "examples": ["Invalid comment parameter. Comment must be a string 1-2000 characters long."]
                         }
                       }
                     }
@@ -1525,7 +1525,7 @@
         }
       }
     },
-    "/user/profile/{email}": {
+    "/user/{email}/profile": {
       "get": {
         "tags": ["Users"],
         "description": "Returns the profile for the user with the specified email address. Public fields (email, firstName and lastName) are always returned. If a valid JWT is supplied for the same user (via the Authorize button), private fields (dob and address) are also included in the response.",

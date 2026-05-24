@@ -60,7 +60,7 @@ export async function postRentalRating(req,res){
         if (typeof comment !== "string" || comment.length < 1 || comment.length >2000){
             return res.status(400).json({
             error: true,
-            message: "Invalid comment. Comment must be a string between 1 and 2000 characters."
+            message: "Invalid comment parameter. Comment must be a string 1-2000 characters long."
         })
     }
     }
