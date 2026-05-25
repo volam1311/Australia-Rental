@@ -40,7 +40,7 @@ export async function rentalExists(rentalId)
     return Boolean(rental);
 }
 
-// Upsert a rating for a specific rental by user
+// Upsert a rating for a specific rental by user. If the rating already exists, update it, otherwise insert a new one.
 export async function upsertRating(userEmail, rentalId, rating, comment)
 {
     const now = new Date();

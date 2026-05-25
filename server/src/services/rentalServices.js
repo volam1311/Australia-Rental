@@ -1,14 +1,21 @@
 import db from "../config/database.js";
 import {formatAverageRating,formatReviewRow} from "../utils/ratingFormat.js";
 
-// Subquery for the ratings
+// Subquery to gey the average rating 
 function ratingsSubquery() {
   return db("ratings")
     .select("rentalId")
-    .select(db.raw("ROUND(AVG(rating), 2) as averageRating"))
+    .avg("rating as averageRating")
     .count("id as numRatings")
     .groupBy("rentalId")
     .as("ratingStats");
+}
+
+// Select the rentals with the rating stats
+function selectRentalWithRatingStats() {
+  return db("data")
+    .leftJoin(ratingsSubquery(), "data.id", "ratingStats.rentalId")
+    .select("data.*", "ratingStats.averageRating", "ratingStats.numRatings");
 }
 
 // Map the search row to the search response
@@ -56,16 +63,8 @@ function mapDetailRow(row, reviews) {
   };
 }
 
-// Build the search query with search filters.
 function buildSearchQuery(filters) {
-  const stats = ratingsSubquery();
-  let query = db("data")
-    .leftJoin(stats, "data.id", "ratingStats.rentalId")
-    .select(
-      "data.*",
-      db.raw("COALESCE(ratingStats.averageRating, NULL) as averageRating"),
-      db.raw("COALESCE(ratingStats.numRatings, 0) as numRatings")
-    );
+  let query = selectRentalWithRatingStats();
 
   if (filters.suburb !== undefined) {
     query = query.where("data.suburb", filters.suburb);
@@ -104,14 +103,19 @@ function buildSearchQuery(filters) {
     query = query.whereIn("data.propertyType", filters.propertyTypes);
   }
   if (filters.minimumRating !== undefined) {
-    query = query.whereRaw("COALESCE(ratingStats.averageRating, 0) >= ?", [
-      filters.minimumRating,
-    ]);
+    query = query.where((qb) => {
+      qb.where("ratingStats.averageRating", ">=", filters.minimumRating);
+      if (filters.minimumRating <= 0) {
+        qb.orWhereNull("ratingStats.averageRating");
+      }
+    });
   }
   if (filters.maximumRating !== undefined) {
-    query = query.whereRaw("COALESCE(ratingStats.averageRating, 0) <= ?", [
-      filters.maximumRating,
-    ]);
+    query = query.where((qb) => {
+      qb.where("ratingStats.averageRating", "<=", filters.maximumRating).orWhereNull(
+        "ratingStats.averageRating"
+      );
+    });
   }
 
   return query;
@@ -159,14 +163,7 @@ export async function searchRentals(filters, sortBy, sortOrder, page, perPage) {
 
 // Get a rental by ID
 export async function getRentalById(rentalId) {
-  const stats = ratingsSubquery();
-  const rental = await db("data")
-    .leftJoin(stats, "data.id", "ratingStats.rentalId")
-    .select(
-      "data.*",
-      db.raw("COALESCE(ratingStats.averageRating, NULL) as averageRating"),
-      db.raw("COALESCE(ratingStats.numRatings, 0) as numRatings")
-    )
+  const rental = await selectRentalWithRatingStats()
     .where("data.id", rentalId)
     .first();
 
