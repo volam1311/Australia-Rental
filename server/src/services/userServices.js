@@ -1,5 +1,5 @@
 import db from "../config/database.js";
-import bcrypt from "bcrypt";
+import argon2 from "argon2";
 import { signToken } from "../middleware/authMiddleware.js";
 
 // Format the date of birth
@@ -37,16 +37,24 @@ export async function findUserByEmail(email) {
   return db("users").where("email", email).first();
 }
 
-// Register a user, hash the password with bcrypt before storing
+// Register a user, hash the password with argon2 before storing
 export async function registerUser(email, password) {
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const hashedPassword = await argon2.hash(password);
   await db("users").insert({ email, password: hashedPassword });
 }
 
 // When a user logs in, we sign a token and return it
 export async function loginUser(email, password, expiresInSeconds) {
   const user = await findUserByEmail(email);
-  if (!user || !(await bcrypt.compare(password, user.password))) {
+  if (!user) {
+    return null;
+  }
+
+  try {
+    if (!(await argon2.verify(user.password, password))) {
+      return null;
+    }
+  } catch {
     return null;
   }
 
