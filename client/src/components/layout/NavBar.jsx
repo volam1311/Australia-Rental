@@ -1,8 +1,10 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
+import { useCompareList } from "../ai/compareStore";
 
 function NavBar() {
   const { isAuthed, logout } = useAuth();
+  const compareCount = useCompareList().length;
   const linkClassName = ({ isActive }) =>
     [
       "text-white/95 text-sm font-medium hover:text-white transition-colors",
@@ -28,10 +30,16 @@ function NavBar() {
           <NavLink to="/search-rentals" className={linkClassName}>
             Search Rentals
           </NavLink>
+          <NavLink to="/compare" className={linkClassName}>
+            Compare{compareCount > 0 ? ` (${compareCount})` : ""}
+          </NavLink>
           {isAuthed ? (
             <>
               <NavLink to="/rated-rentals" className={linkClassName}>
                 Rated Rentals
+              </NavLink>
+              <NavLink to="/favourites" className={linkClassName}>
+                Favourites
               </NavLink>
               <button
                 type="button"

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { apiFetch } from "../utils/apiFetch";
@@ -22,12 +22,10 @@ export default function RatedRentals() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [payload, setPayload] = useState({ data: [], pagination: null });
-  const [rentalById, setRentalById] = useState({});
 
   useEffect(() => {
     setPage(1);
     setPayload({ data: [], pagination: null });
-    setRentalById({});
     setError("");
   }, [token, isAuthed]);
 
@@ -42,30 +40,12 @@ export default function RatedRentals() {
       setLoading(true);
       setError("");
       try {
-        const p = await apiFetch(`/ratings?page=${encodeURIComponent(page)}`, { token });
+        // One request: each rating already carries a rental summary (no per-rental fetches).
+        const p = await apiFetch(`/ratings/with-rentals?page=${encodeURIComponent(page)}`, {
+          token,
+        });
         if (!alive) return;
         setPayload(p || { data: [], pagination: null });
-
-        const ids = Array.from(new Set((p?.data || []).map((x) => x.rentalId)));
-        const missing = ids.filter((id) => rentalById[id] === undefined);
-        if (missing.length) {
-          const pairs = await Promise.all(
-            missing.map(async (id) => {
-              try {
-                const r = await apiFetch(`/rentals/${encodeURIComponent(id)}`);
-                return [id, r];
-              } catch {
-                return [id, null];
-              }
-            })
-          );
-          if (!alive) return;
-          setRentalById((prev) => {
-            const next = { ...prev };
-            for (const [id, r] of pairs) next[id] = r;
-            return next;
-          });
-        }
       } catch (err) {
         if (!alive) return;
         if (err?.status === 401 || err?.status === 403) {
@@ -79,15 +59,12 @@ export default function RatedRentals() {
       }
     }
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      alive = false;
+    };
   }, [page, token, isAuthed]);
 
-  const rows = useMemo(() => {
-    return (payload.data || []).map((x) => {
-      const rental = rentalById[x.rentalId];
-      return { ...x, rental };
-    });
-  }, [payload.data, rentalById]);
+  const rows = payload.data || [];
 
   const pagination = payload.pagination;
   const prevPage =
@@ -143,6 +120,7 @@ export default function RatedRentals() {
               <th className="px-4 py-3">State</th>
               <th className="px-4 py-3">Suburb</th>
               <th className="px-4 py-3">Rated</th>
+              <th className="px-4 py-3">Comment</th>
               <th className="px-4 py-3">When</th>
             </tr>
           </thead>
@@ -163,12 +141,21 @@ export default function RatedRentals() {
                 <td className="px-4 py-3">{x.rental?.state || "—"}</td>
                 <td className="px-4 py-3">{x.rental?.suburb || "—"}</td>
                 <td className="px-4 py-3">{x.rating} stars</td>
+                <td className="max-w-xs px-4 py-3 text-gray-700">
+                  {x.comment ? (
+                    <span className="line-clamp-3 whitespace-pre-line" title={x.comment}>
+                      {x.comment}
+                    </span>
+                  ) : (
+                    <span className="text-gray-400">—</span>
+                  )}
+                </td>
                 <td className="px-4 py-3">{formatDateTime(x.dateTime)}</td>
               </tr>
             ))}
             {!loading && rows.length === 0 ? (
               <tr>
-                <td className="px-4 py-8 text-center text-gray-500" colSpan={7}>
+                <td className="px-4 py-8 text-center text-gray-500" colSpan={8}>
                   No rated rentals yet.
                 </td>
               </tr>
