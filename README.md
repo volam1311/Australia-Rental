@@ -91,6 +91,7 @@ The `/ai/*` endpoints call [OpenRouter](https://openrouter.ai) from the server. 
 - **Latency:** real responses from the free model usually take 10 to 15 seconds (the server times out at 30 s). If the free model is rate-limited upstream you get `503`, and other provider failures return `502`.
 - **Rate limit:** `/ai/*` has its own per-IP limit (`AI_RATE_LIMIT_MAX` requests per `AI_RATE_LIMIT_WINDOW_MS`, default 20 per 10 minutes) on top of the global limit. Over the limit you get `429`.
 - Model output is never trusted directly. Search filters are validated against the same allowlists as `GET /rentals/search`, and listing text is sent to the model as untrusted data.
+- **Vibe search (`POST /ai/semantic-search`):** fuzzy matching over listing text ("quiet studio near the beach"). It uses local embeddings (`@xenova/transformers`, `all-MiniLM-L6-v2`, downloaded once, about 23 MB) and an index you build once: `cd server && npm run build-index` (about 6 minutes, writes the gitignored `server/data/embeddings.json`, about 18 MB). Without the index the endpoint returns `503`. With a key, the top candidates are re-ranked by the model with a one-line reason; if that fails or times out you still get the vector results with `"rerank": "unavailable"`. Without a key it returns vector results with `"mock": true`.
 
 ## CI
 
