@@ -4,6 +4,7 @@
 #
 # Put MYSQL_ROOT_PASSWORD=<pick-one> in server/.env (gitignored). Both the db and
 # server containers read it from there, so no shell variable or root .env is needed.
+# The db container only ever receives MYSQL_ROOT_PASSWORD and MYSQL_DATABASE.
 # Needs server/.env, server/dump.sql, server/key.pem and server/cert.pem on the host.
 # None of them are copied into images; they are mounted or injected at runtime.
 
@@ -13,15 +14,37 @@ services:
   db:
     image: mysql:8.4
     restart: unless-stopped
-    # MYSQL_ROOT_PASSWORD comes from server/.env. Compose's ${...} interpolation
-    # only reads the shell or a root .env, so pass the file to the container instead.
-    env_file:
-      - path: ./server/.env
-        required: true
+    # MYSQL_ROOT_PASSWORD comes from server/.env, but MySQL must not see the rest of
+    # that file (JWT secret, OpenRouter key), so there is no env_file here. Instead
+    # server/.env is bind-mounted read-only and this wrapper extracts only
+    # MYSQL_ROOT_PASSWORD (accepts KEY=value or KEY = value, optional quotes),
+    # exports it, and hands over to the image's normal entrypoint.
+    # It also writes the password to a root-only file for the healthcheck, because
+    # `docker exec` (used by healthchecks) does not inherit variables exported here.
     environment:
       MYSQL_DATABASE: rentals
+    entrypoint:
+      - sh
+      - -c
+      - |
+        f=/run/aussie/server.env
+        [ -r "$$f" ] || { echo "server/.env is not mounted" >&2; exit 1; }
+        pw=$$(sed -n 's/^[[:space:]]*MYSQL_ROOT_PASSWORD[[:space:]]*=[[:space:]]*//p' "$$f" | tail -n 1 | tr -d '\r' | sed -e 's/[[:space:]]*$$//' -e 's/^"\(.*\)"$$/\1/' -e "s/^'\(.*\)'$$/\1/")
+        [ -n "$$pw" ] || { echo "Set MYSQL_ROOT_PASSWORD in server/.env" >&2; exit 1; }
+        umask 077
+        mkdir -p /run/aussie-health
+        printf '%s' "$$pw" > /run/aussie-health/root-pw
+        export MYSQL_ROOT_PASSWORD="$$pw"
+        unset pw f
+        exec docker-entrypoint.sh mysqld
     volumes:
       - db-data:/var/lib/mysql
+      - type: bind
+        source: ./server/.env
+        target: /run/aussie/server.env
+        read_only: true
+        bind:
+          create_host_path: false
       # Init scripts run once, on an empty data volume, in file-name order:
       # the course dump first, then the favourites migration.
       # The dump's CREATE USER 'user'@'localhost' / GRANT lines succeed on a fresh
@@ -39,7 +62,7 @@ services:
         bind:
           create_host_path: false
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$(cat /run/aussie-health/root-pw)\" --silent"]
       interval: 10s
       timeout: 5s
       retries: 30
