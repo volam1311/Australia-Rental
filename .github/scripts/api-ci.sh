@@ -25,8 +25,15 @@ fi
 
 export MYSQL_PWD="$DB_PASSWORD"
 
+# Ubuntu's default client is MariaDB and often cannot authenticate to MySQL 8.
+# Use the same image as the service, and skip its server entrypoint.
 mysql_exec() {
-  mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u root --batch "$@"
+  docker run --rm -i --network host --entrypoint mysql \
+    -e MYSQL_PWD \
+    mysql:8.4 \
+    --protocol=TCP -h 127.0.0.1 -P 3306 -u root \
+    --connect-timeout=5 --max-allowed-packet=64M --binary-mode \
+    --batch "$@"
 }
 
 echo "Waiting for MySQL"
@@ -82,11 +89,10 @@ EOF
 fi
 
 echo "Starting API"
-(
-  cd server
-  node app.js >"$LOG" 2>&1 &
-  echo $! >"$PID_FILE"
-)
+cd server
+node app.js >"$LOG" 2>&1 &
+echo $! >"$PID_FILE"
+cd "$ROOT"
 
 api_ready=0
 for _ in $(seq 1 40); do
@@ -131,10 +137,11 @@ echo "API smoke check passed"
 
 if [[ "$run_tests" -eq 1 ]]; then
   echo "Running rentalapi-tests"
-  (
-    cd rentalapi-tests
-    npm test
-  )
+  if ! (cd rentalapi-tests && npm test); then
+    echo "API integration tests failed. Server log:" >&2
+    cat "$LOG" >&2 || true
+    exit 1
+  fi
 else
   echo "::notice::API integration tests were not run. server/dump.sql is gitignored, so GitHub does not have the course data. Set the DUMP_SQL_URL repository secret to a private URL for that file to run the suite here."
 fi
