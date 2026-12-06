@@ -32,7 +32,7 @@
       "after": [
         1
       ],
-      "status": "running",
+      "status": "merged",
       "integrator": [
         "Export SEARCH_PARAM_KEYS from server/src/controllers/rentalControllers.js if the merged tasks left it unexported.",
         "Mount the favourites router in server/src/index.js: router.use(\"/favourites\", favouriteRoute).",
@@ -49,7 +49,7 @@
       "after": [
         2
       ],
-      "status": "pending",
+      "status": "running",
       "integrator": [
         "Merge and retest T5 before starting T8. They edit the same pages."
       ]
