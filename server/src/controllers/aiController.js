@@ -31,7 +31,7 @@ function parseRentalId(req, res) {
   return rentalId;
 }
 
-// POST /ai/parse-search  { query } -> { filters, mock? }
+// POST /ai/parse-search  { query } -> { filters, vibe, mock? }
 export async function parseSearch(req, res) {
   const query = req.body?.query;
   if (typeof query !== "string" || query.trim().length < 1 || query.trim().length > 500) {
@@ -43,6 +43,29 @@ export async function parseSearch(req, res) {
   }
 
   const result = await runAi(res, () => aiService.parseSearch(query.trim()));
+  if (result) {
+    res.json(result);
+  }
+}
+
+// POST /ai/search  { query: 1-500 chars, limit?: 1-12 }
+//   -> { filters, vibe, matches: [{ id, score, rental }], matchesStatus, mock? }
+export async function unifiedSearch(req, res) {
+  const query = req.body?.query;
+  if (typeof query !== "string" || query.trim().length < 1 || query.trim().length > 500) {
+    return sendError(
+      res,
+      400,
+      "Request body must include 'query': a string of 1-500 characters."
+    );
+  }
+
+  const limit = req.body?.limit === undefined ? 6 : req.body.limit;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 12) {
+    return sendError(res, 400, "'limit' must be an integer from 1 to 12.");
+  }
+
+  const result = await runAi(res, () => semanticSearchService.unifiedSearch(query.trim(), limit));
   if (result) {
     res.json(result);
   }

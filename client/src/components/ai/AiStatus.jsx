@@ -1,6 +1,6 @@
 // Shared building blocks for every AI panel: loading, error + retry, demo note, mock badge.
 
-export function AiLoading({ label = "Asking AI..." }) {
+export function AiLoading({ label = "Asking AI...", hint = "This can take ~15 seconds." }) {
   return (
     <div className="flex items-center gap-3 text-sm text-gray-700" role="status" aria-live="polite">
       <span
@@ -8,7 +8,7 @@ export function AiLoading({ label = "Asking AI..." }) {
         aria-hidden="true"
       />
       <span>
-        {label} <span className="text-xs text-gray-500">This can take ~15 seconds.</span>
+        {label} <span className="text-xs text-gray-500">{hint}</span>
       </span>
     </div>
   );

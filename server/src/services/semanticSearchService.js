@@ -5,10 +5,10 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanText } from "./aiService.js";
+import { cleanText, parseSearch } from "./aiService.js";
 import { embedText } from "./embeddingService.js";
 import { AiServiceError, chatJson, isAiConfigured } from "./openRouterClient.js";
-import { mapSearchRow, selectRentalWithRatingStats } from "./rentalServices.js";
+import { applySearchFilters, mapSearchRow, selectRentalWithRatingStats } from "./rentalServices.js";
 
 const DEFAULT_INDEX_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -81,10 +81,14 @@ function loadIndex() {
 }
 
 // Vectors are normalised, so cosine similarity is a plain dot product.
-function topK(index, query, k) {
+// When `allowedIds` (a Set) is given, only those listings are scored.
+function topK(index, query, k, allowedIds = null) {
   const { dims, count, ids, vectors } = index;
   const best = []; // sorted descending by score, length <= k
   for (let row = 0; row < count; row += 1) {
+    if (allowedIds && !allowedIds.has(ids[row])) {
+      continue;
+    }
     let score = 0;
     const offset = row * dims;
     for (let d = 0; d < dims; d += 1) {
@@ -168,12 +172,10 @@ async function rerank(query, candidates) {
 
 // Returns { results: [{ id, score, reason?, rental }], mock?, rerank? }.
 // Throws AiServiceError(503) when the index file or the embedding model is unavailable.
-export async function semanticSearch(query, limit) {
-  const index = await loadIndex();
-
+async function embedQuery(text, index) {
   let queryVector;
   try {
-    queryVector = await embedText(query);
+    queryVector = await embedText(text);
   } catch (error) {
     console.error("Embedding model failed:", error?.message || error);
     throw new AiServiceError(503, MODEL_UNAVAILABLE_MESSAGE);
@@ -181,6 +183,12 @@ export async function semanticSearch(query, limit) {
   if (!queryVector || queryVector.length !== index.dims) {
     throw new AiServiceError(503, MODEL_UNAVAILABLE_MESSAGE);
   }
+  return queryVector;
+}
+
+export async function semanticSearch(query, limit) {
+  const index = await loadIndex();
+  const queryVector = await embedQuery(query, index);
 
   const hits = topK(index, queryVector, limit * 2);
   if (hits.length === 0) {
@@ -237,4 +245,81 @@ export async function semanticSearch(query, limit) {
     }
   }
   return { results };
+}
+
+// ---------------------------------------------------------------------------
+// Unified search: parse once, then rank by vibe within the filtered listings
+// ---------------------------------------------------------------------------
+
+const SORT_KEYS = ["sortBy", "sortOrder"];
+
+// Top `limit` listings by cosine similarity to `vibe`, among only the listings that satisfy
+// `filters` (same semantics as GET /rentals/search; sort keys are ignored). No LLM re-rank.
+// Returns [{ id, score, rental }]. Throws AiServiceError(503) when the index or model is missing.
+export async function findMatches(vibe, filters, limit) {
+  const index = await loadIndex();
+  const queryVector = await embedQuery(vibe, index);
+
+  const hasFilters = Object.keys(filters || {}).some((key) => !SORT_KEYS.includes(key));
+  let allowedIds = null;
+  if (hasFilters) {
+    const idRows = await applySearchFilters(
+      selectRentalWithRatingStats().clearSelect().select("data.id"),
+      filters
+    );
+    allowedIds = new Set(idRows.map((row) => row.id));
+    if (allowedIds.size === 0) {
+      return [];
+    }
+  }
+
+  // A few spare hits cover ids that are in the index but no longer in the database.
+  const hits = topK(index, queryVector, limit + 4, allowedIds);
+  if (hits.length === 0) {
+    return [];
+  }
+  const rows = await selectRentalWithRatingStats().whereIn(
+    "data.id",
+    hits.map((hit) => hit.id)
+  );
+  const rowsById = new Map(rows.map((row) => [row.id, row]));
+  return hits
+    .filter((hit) => rowsById.has(hit.id))
+    .slice(0, limit)
+    .map((hit) => ({
+      id: hit.id,
+      score: Number(hit.score.toFixed(4)),
+      rental: mapSearchRow(rowsById.get(hit.id)),
+    }));
+}
+
+// POST /ai/search: one parse call (filters + vibe), then filter-aware vibe matching.
+// Returns { filters, vibe, matches, matchesStatus, mock? }. A missing index is reported as
+// matchesStatus "index-missing" so the filters are still usable.
+export async function unifiedSearch(query, limit) {
+  const parsed = await parseSearch(query);
+  const filters = parsed.filters;
+  const vibe = parsed.vibe ?? null;
+  const mock = parsed.mock ? { mock: true } : {};
+
+  if (!vibe) {
+    return { filters, vibe, matches: [], matchesStatus: "no-vibe", ...mock };
+  }
+
+  let matches;
+  try {
+    matches = await findMatches(vibe, filters, limit);
+  } catch (error) {
+    if (error instanceof AiServiceError && error.message === INDEX_MISSING_MESSAGE) {
+      return { filters, vibe, matches: [], matchesStatus: "index-missing", ...mock };
+    }
+    throw error;
+  }
+  return {
+    filters,
+    vibe,
+    matches,
+    matchesStatus: matches.length > 0 ? "ok" : "no-results",
+    ...mock,
+  };
 }
