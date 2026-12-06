@@ -193,3 +193,28 @@ export async function getById(req, res) {
 
   res.json(rental);
 }
+
+// Get up to 6 rentals similar to the given rental
+export async function getSimilar(req, res) {
+  if (!rejectAnyQuery(req.query, res)) {
+    return;
+  }
+
+  const rentalId = Number(req.params.id);
+  if (!Number.isInteger(rentalId)) {
+    return res.status(404).json({
+      error: true,
+      message: "No rental exists with this ID.",
+    });
+  }
+
+  const data = await rentalService.getSimilarRentals(rentalId, 6);
+  if (!data) {
+    return res.status(404).json({
+      error: true,
+      message: "No rental exists with this ID.",
+    });
+  }
+
+  res.json({ data });
+}

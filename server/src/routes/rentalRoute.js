@@ -8,6 +8,7 @@ const router = Router();
 router.get("/states", asyncHandler(rentalsController.getStates));
 router.get("/property-types", asyncHandler(rentalsController.getPropertyTypes));
 router.get("/search", asyncHandler(rentalsController.search));
+router.get("/:id/similar", asyncHandler(rentalsController.getSimilar));
 router.get("/:id", asyncHandler(rentalsController.getById));
 
 export default router;
