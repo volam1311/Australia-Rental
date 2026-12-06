@@ -117,6 +117,7 @@ The `/ai/*` endpoints call [OpenRouter](https://openrouter.ai) from the server. 
 | `OPENROUTER_MODEL` | Model id, default `nvidia/nemotron-3-ultra-550b-a55b:free` |
 | `OPENROUTER_BASE_URL` | Optional, default `https://openrouter.ai/api/v1` |
 | `AI_RATE_LIMIT_WINDOW_MS`, `AI_RATE_LIMIT_MAX` | Extra per-IP limit for `/ai/*`, applied on top of the global limit. Default 20 requests per 10 min (600000 ms). Over the limit returns `429` JSON |
+| `LOGIN_RATE_LIMIT_WINDOW_MS`, `LOGIN_RATE_LIMIT_MAX` | Failed-login limit per IP, shared by `POST /user/login` and `POST /user/debugLogin`. Successful logins don't count. Default 20 failures per 15 min (900000 ms), enough for several back-to-back test-suite runs. Over the limit returns `429` JSON |
 
 ### `client/.env.local`
 
@@ -135,7 +136,7 @@ The `/ai/*` endpoints call [OpenRouter](https://openrouter.ai) from the server. 
   - `server/dump.sql`: the course dump. It is loaded into the `db` volume the first time the stack starts, then `server/migrations/001_favourites.sql` runs.
   - `server/key.pem` and `server/cert.pem`: the self-signed HTTPS cert, mounted read-only into the API container. The container runs as a non-root user, so `key.pem` must be readable (e.g. `chmod 644 server/key.pem` on Linux).
   - `server/.env`: loaded with `env_file`. Compose overrides `DB_HOST=db`, `DB_PORT=3306`, `DB_NAME=rentals`, `DB_USER=root`, `DB_PASSWORD` (set to `MYSQL_ROOT_PASSWORD`) and `CORS_ORIGIN=http://localhost:8080,http://localhost:5173`. Everything else (`JWT_SECRET`, `ENABLE_DEBUG_ROUTES`, `OPENROUTER_*`, rate limits) comes from the file.
-- `MYSQL_ROOT_PASSWORD=...` in `server/.env`: the root password for the MySQL container. Both containers read it from that file (the API uses it as `DB_PASSWORD`), so you don't need to export it or create a root `.env`. If it is missing, the API container exits with "Set MYSQL_ROOT_PASSWORD in server/.env".
+- `MYSQL_ROOT_PASSWORD=...` in `server/.env`: the root password for the MySQL container. The `db` container reads only this one line from a read-only mount of the file (none of your other secrets reach MySQL); the API container gets the whole file and uses it as `DB_PASSWORD`, so you don't need to export it or create a root `.env`. If it is missing, the API container exits with "Set MYSQL_ROOT_PASSWORD in server/.env".
 
 ### Run
 
