@@ -7,7 +7,7 @@ function Instruction() {
     {
       title: "Search Properties",
       description:
-        "Browse thousands of rental listings with our advanced search filters",
+        "Browse demo rental listings with our advanced search filters",
     },
     {
       title: "Apply For Rental",

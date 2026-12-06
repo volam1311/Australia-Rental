@@ -60,3 +60,51 @@ export async function upsertRating(userEmail, rentalId, rating, comment)
 
     return formatRatingRow(saved);
 }
+
+// Get the user's ratings joined with a summary of each rental, paginated (single joined query for the rows)
+export async function getUserRatingsWithRentals(userEmail, page, perPage){
+    const baseQuery = db("ratings")
+    .join("data", "data.id", "ratings.rentalId")
+    .where("ratings.userEmail", userEmail);
+    const countResult = await baseQuery.clone().count({count: "ratings.id"}).first();
+    const total = Number(countResult.count);
+
+    const rows = await baseQuery
+    .select(
+        "ratings.rentalId",
+        "ratings.rating",
+        "ratings.comment",
+        "ratings.dateTime",
+        "data.title as rentalTitle",
+        "data.suburb as rentalSuburb",
+        "data.state as rentalState",
+        "data.rent as rentalRent",
+        "data.propertyType as rentalPropertyType",
+    )
+    .orderBy("ratings.dateTime", "desc")
+    .limit(perPage)
+    .offset((page - 1) * perPage);
+
+    return {
+        data: rows.map((row) => ({
+            ...formatUserRatingRow(row),
+            rental: {
+                id: row.rentalId,
+                title: row.rentalTitle,
+                suburb: row.rentalSuburb,
+                state: row.rentalState,
+                rent: row.rentalRent,
+                propertyType: row.rentalPropertyType,
+            },
+        })),
+        total,
+    };
+}
+
+// Delete the user's rating for a specific rental. Returns true if a row was deleted.
+export async function deleteUserRatingForRental(userEmail, rentalId){
+    const count = await db("ratings")
+    .where({rentalId, userEmail})
+    .del();
+    return count > 0;
+}

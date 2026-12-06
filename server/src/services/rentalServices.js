@@ -12,14 +12,14 @@ function ratingsSubquery() {
 }
 
 // Select the rentals with the rating stats
-function selectRentalWithRatingStats() {
+export function selectRentalWithRatingStats() {
   return db("data")
     .leftJoin(ratingsSubquery(), "data.id", "ratingStats.rentalId")
     .select("data.*", "ratingStats.averageRating", "ratingStats.numRatings");
 }
 
 // Map the search row to the search response
-function mapSearchRow(row) {
+export function mapSearchRow(row) {
   return {
     id: row.id,
     title: row.title,
@@ -177,4 +177,36 @@ export async function getRentalById(rentalId) {
     .orderBy("id", "asc");
 
   return mapDetailRow(rental, reviewRows.map(formatReviewRow));
+}
+
+// Get up to `limit` rentals similar to the given rental: same suburb or same
+// state, bedrooms within +/-1 and rent within +/-25%, excluding the rental
+// itself. Same-suburb matches come first, then the closest rent, then id.
+// Returns null if the rental does not exist.
+export async function getSimilarRentals(rentalId, limit = 6) {
+  const target = await db("data")
+    .select("id", "suburb", "state", "bedrooms", "rent")
+    .where("id", rentalId)
+    .first();
+
+  if (!target) {
+    return null;
+  }
+
+  const rows = await selectRentalWithRatingStats()
+    .whereNot("data.id", target.id)
+    .where((qb) => {
+      qb.where("data.suburb", target.suburb).orWhere("data.state", target.state);
+    })
+    .whereBetween("data.bedrooms", [target.bedrooms - 1, target.bedrooms + 1])
+    .whereBetween("data.rent", [target.rent * 0.75, target.rent * 1.25])
+    .orderByRaw(
+      "CASE WHEN data.suburb = ? AND data.state = ? THEN 0 ELSE 1 END ASC",
+      [target.suburb, target.state]
+    )
+    .orderByRaw("ABS(data.rent - ?) ASC", [target.rent])
+    .orderBy("data.id", "asc")
+    .limit(limit);
+
+  return rows.map(mapSearchRow);
 }

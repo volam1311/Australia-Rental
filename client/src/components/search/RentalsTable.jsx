@@ -4,9 +4,9 @@ import { AgGridReact } from "ag-grid-react";
 import { AllCommunityModule, ModuleRegistry } from "ag-grid-community";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-quartz.css";
+import { apiFetch } from "../../utils/apiFetch";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
-const API_URL = "http://4.237.58.241:3000";
 const MAX_TABLE_HEIGHT = 640;
 const HEADER_HEIGHT = 40;
 const ROW_HEIGHT = 112;
@@ -14,6 +14,8 @@ const ROW_HEIGHT = 112;
 function buildSearchUrl(params) {
   const qs = new URLSearchParams();
   for (const [key, value] of Object.entries(params || {})) {
+    // title is a client-side filter only; the API rejects unknown params with 400
+    if (key === "title") continue;
     if (value === undefined || value === null || value === "") continue;
     if (Array.isArray(value)) {
       for (const v of value) {
@@ -24,9 +26,8 @@ function buildSearchUrl(params) {
     }
     qs.set(key, String(value));
   }
-  return qs.toString()
-    ? `${API_URL}/rentals/search?${qs.toString()}`
-    : `${API_URL}/rentals/search`;
+  // Returns an API path (with query string) for apiFetch, which adds API_URL.
+  return qs.toString() ? `/rentals/search?${qs.toString()}` : "/rentals/search";
 }
 
 function RentalsTable({
@@ -143,9 +144,7 @@ function RentalsTable({
 
         const safePage = Number.isFinite(page) && page > 0 ? page : 1;
         const url = buildSearchUrl({ ...searchParams, page: safePage });
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-        const payload = await res.json();
+        const payload = await apiFetch(url, { signal: controller.signal });
         if (!alive) return;
 
         const titleQuery = String(searchParams?.title || "").trim().toLowerCase();
@@ -197,11 +196,8 @@ function RentalsTable({
           to: null,
           total: null,
         });
-        onError?.(
-          err?.message === "Failed to fetch" || err?.name === "TypeError"
-            ? "Could not reach the server — check your connection."
-            : err?.message || "Search failed"
-        );
+        // apiFetch already maps network failures to "Could not reach the server."
+        onError?.(err?.message || "Search failed");
       } finally {
         if (alive) onLoadingChange?.(false);
       }
