@@ -1,0 +1,155 @@
+{
+  "integrationBranch": "feat/phase0-hygiene",
+  "forbidden": {
+    "paths": [
+      "rentalapi-tests/integration.test.js",
+      "server/data/embeddings.json"
+    ],
+    "basenames": ["dump.sql"],
+    "extensions": [".pem"]
+  },
+  "tasks": {
+    "T1": {
+      "branch": "feat/t1",
+      "wave": 1,
+      "allowed": [
+        "server/app.js",
+        "server/package.json",
+        "server/package-lock.json",
+        "server/src/routes/userRoute.js",
+        "server/src/middleware/rateLimitMiddleware.js",
+        "server/.env.example",
+        "README.md"
+      ]
+    },
+    "T2": {
+      "branch": "feat/t2",
+      "wave": 1,
+      "allowed": [
+        "server/src/controllers/userController.js",
+        "server/src/utils/passwordUtil.js"
+      ]
+    },
+    "T3": {
+      "branch": "feat/t3",
+      "wave": 1,
+      "allowed": [
+        "client/src/utils/apiFetch.js",
+        "client/src/contexts/AuthContext.jsx",
+        "client/src/pages/SearchRentals.jsx",
+        "client/src/pages/RentalDetail.jsx",
+        "client/src/pages/RatedRentals.jsx",
+        "client/src/components/search/RentalsTable.jsx"
+      ]
+    },
+    "T4": {
+      "branch": "feat/t4",
+      "wave": 2,
+      "note": "server/.env.example is allowed so the AI env section can land. Do not edit rentalControllers.js; if SEARCH_PARAM_KEYS is not exported, stop and report. The parent exports it and mounts routes while merging the wave.",
+      "allowed": [
+        "server/src/services/aiService.js",
+        "server/src/services/openRouterClient.js",
+        "server/src/controllers/aiController.js",
+        "server/src/routes/aiRoute.js",
+        "server/src/middleware/aiRateLimit.js",
+        "server/src/index.js",
+        "server/src/docs/rentals-openapi.json",
+        "server/.env.example"
+      ]
+    },
+    "T6": {
+      "branch": "feat/t6",
+      "wave": 2,
+      "note": "Do not edit the OpenAPI file. List new endpoints in the report so the parent can document them.",
+      "allowed": [
+        "server/src/routes/ratingRoute.js",
+        "server/src/controllers/ratingControllers.js",
+        "server/src/services/ratingServices.js"
+      ]
+    },
+    "T7": {
+      "branch": "feat/t7",
+      "wave": 2,
+      "note": "Export SEARCH_PARAM_KEYS from rentalControllers.js if it is still not exported. Do not mount the favourites router; report the one-line mount for the parent.",
+      "allowed": [
+        "server/migrations/001_favourites.sql",
+        "server/src/routes/favouriteRoute.js",
+        "server/src/controllers/favouriteController.js",
+        "server/src/services/favouriteServices.js",
+        "server/src/routes/rentalRoute.js",
+        "server/src/controllers/rentalControllers.js",
+        "server/src/services/rentalServices.js"
+      ]
+    },
+    "T5": {
+      "branch": "feat/t5",
+      "wave": 3,
+      "allowed": [
+        "client/src/components/ai/*",
+        "client/src/pages/SearchRentals.jsx",
+        "client/src/pages/RentalDetail.jsx",
+        "client/src/components/ratings/RatingWidget.jsx",
+        "client/src/pages/CompareRentals.jsx",
+        "client/src/App.jsx"
+      ]
+    },
+    "T8": {
+      "branch": "feat/t8",
+      "wave": 3,
+      "note": "Start only after T5 is merged. SearchRentals.jsx, RentalDetail.jsx, and App.jsx overlap T5.",
+      "allowed": [
+        "client/src/pages/RentalDetail.jsx",
+        "client/src/pages/RatedRentals.jsx",
+        "client/src/components/ratings/*",
+        "client/src/pages/Favourites.jsx",
+        "client/src/components/rentals/SimilarListings.jsx",
+        "client/src/components/search/ResultsMap.jsx",
+        "client/src/pages/SearchRentals.jsx",
+        "client/src/components/layout/NavBar.jsx",
+        "client/src/App.jsx"
+      ]
+    },
+    "T9": {
+      "branch": "feat/t9",
+      "wave": 4,
+      "note": "README.md also belongs to T11. Keep existing CAB230 paths in the OpenAPI file byte-identical.",
+      "allowed": [
+        "server/src/docs/rentals-openapi.json",
+        "README.md",
+        "CLAUDE.md"
+      ]
+    },
+    "T10": {
+      "branch": "feat/t10",
+      "wave": 4,
+      "note": "server/package.json, server/package-lock.json, and server/.gitignore are allowed so the build-index script, the local embedding dependency, and the embeddings ignore rule can land. Add routes only; do not rewrite the Phase 4 handlers. Do not commit server/data/embeddings.json.",
+      "allowed": [
+        "server/scripts/buildIndex.js",
+        "server/src/services/embeddingService.js",
+        "server/src/services/semanticSearchService.js",
+        "server/src/controllers/aiController.js",
+        "server/src/routes/aiRoute.js",
+        "server/package.json",
+        "server/package-lock.json",
+        "server/.gitignore",
+        "client/src/components/ai/VibeSearch.jsx",
+        "client/src/pages/SearchRentals.jsx"
+      ]
+    },
+    "T11": {
+      "branch": "feat/t11",
+      "wave": 4,
+      "note": "README.md overlaps T9. Append the Docker section only.",
+      "allowed": [
+        "docker-compose.yml",
+        "server/Dockerfile",
+        "client/Dockerfile",
+        "client/nginx.conf",
+        ".dockerignore",
+        "server/.dockerignore",
+        "client/.dockerignore",
+        "README.md"
+      ]
+    }
+  }
+}

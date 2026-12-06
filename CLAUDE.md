@@ -1,0 +1,66 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Aussie Rentals, a CAB230 (QUT Web Computing) student project that is now being extended past the assignment. Three independent npm packages, with no root package.json or workspace:
+
+- `client/`: React 19 + Vite + Tailwind v4 + React Router 7 SPA. Uses ag-grid for results and pigeon-maps for maps.
+- `server/`: Express 5 REST API (ESM, `"type": "module"`), Knex over MySQL, argon2 password hashing, JWT auth, Swagger UI at `/docs`.
+- `rentalapi-tests/`: the official CAB230 Jest integration suite (CommonJS, axios). It runs against a live server.
+
+`PLAN.md` is the living, phased roadmap: Phase 0 hygiene → 1 bug fixes → 2 API quality → 3 features → 4 OpenRouter AI → 5 light RAG → 6 Docker. Read it before starting feature work and follow its build order.
+
+## Commands
+
+```bash
+# Server (needs MySQL with server/dump.sql imported, server/.env, and key.pem/cert.pem in server/)
+cd server && npm run dev          # nodemon app.js, https://localhost:3000
+cd server && npm start            # node app.js
+
+# Client
+cd client && npm run dev          # Vite on http://localhost:5173
+cd client && npm run lint         # eslint
+cd client && npm run build
+
+# API integration tests (the server must already be running with ENABLE_DEBUG_ROUTES=true)
+cd rentalapi-tests && npm test                          # full suite, runInBand, writes report.html
+cd rentalapi-tests && npx jest --config jest.config.json --runInBand -t "search"   # a single describe/test by name
+```
+
+The server has no unit tests or linter. `rentalapi-tests` is the only test suite.
+
+## Hard constraints
+
+- **The CAB230 API contract is frozen.** `rentalapi-tests/integration.test.js` asserts exact status codes, error messages and response shapes (for example `{ error: true, message }`, and 400 on any unknown query param). New work must be additive: add new routes or params, never change the behaviour of existing endpoints in a way that breaks a test.
+- The server only serves HTTPS, using self-signed `server/key.pem` and `cert.pem`, which are gitignored. Tests and the client default to `https://localhost:3000`.
+- `server/dump.sql` (which creates the `rentals` DB with tables `data`, `ratings` and `users`) is gitignored and must not be committed.
+- The OpenRouter key (`OPENROUTER_API`) is server-only. Never reference it from `client/` (anything prefixed `VITE_` ends up in the bundle).
+
+## Server architecture
+
+Request flow: `app.js` (cors, JSON body parsing, global rate limit, Swagger at `/docs`, HTTPS listener) → `src/index.js` (mounts `/rentals`, `/user` and `/ratings`) → `src/routes/*Route.js` → `src/controllers/*` → `src/services/*` → Knex (`src/config/database.js` reads `knexfile.js`, which reads `DB_*` env vars).
+
+- **Controllers** do all the validation and send the CAB230-format error responses directly, through helpers in `src/utils/validationUtil.js` and `paginationUtil.js`. Those helpers write the 400 response themselves and return `null`; callers check for `null` and `return`. Keep using this pattern.
+- **Services** contain only Knex queries plus row mapping. Rental queries left-join an aggregated `ratings` subquery to get `averageRating` and `numRatings`. Formatting lives in `src/utils/ratingFormat.js`.
+- Every route handler is wrapped in `asyncHandler`, which forwards errors to `next`. There is no JSON error middleware yet (Phase 2), so unhandled errors return Express's HTML error page.
+- Auth is handled in `src/middleware/authMiddleware.js`. `requireAuth` and `optionalAuth` parse `Bearer` tokens and set `req.user = { email }`, and `signToken` issues tokens. The 401 message strings are asserted by tests.
+- Search allows only the params in `SEARCH_PARAM_KEYS` in `rentalControllers.js`, plus `SORTABLE_FIELDS` in `validationUtil.js`. There are 10 results per page.
+- Debug routes: `POST /ratings/debugEraseRatings` is gated by `ENABLE_DEBUG_ROUTES=true` (`src/middleware/debugRouteMiddleware.js`), and the test suite calls it. `POST /user/debugLogin` is currently **not** gated.
+- `src/docs/rentals-openapi.json` is the Swagger spec. Update it when you add endpoints.
+
+## Client architecture
+
+- All API calls use `API_URL` from `src/config/api.js`, which reads `VITE_API_URL` and defaults to `https://localhost:3000`. Pages call `fetch` directly; there is no shared API client.
+- Auth state comes from `src/contexts/AuthContext.jsx` (token and email in localStorage under `cab230_auth_token` and `cab230_auth_email`). Protected pages are wrapped in `<RequireAuth>` in `App.jsx`.
+- Search flow: `pages/SearchRentals.jsx` owns the filter state and `activeSearchParams`. `components/search/RentalsTable.jsx` does the fetching. `title` is a **client-only** filter on the current page and is never sent to the API, because the API would return 400. Sort changes are sent to the API and trigger a refetch from page 1.
+- `pages/RatedRentals.jsx` fetches `/ratings` and then each rental separately (a known N+1 problem; PLAN Phase 2).
+
+## Environment
+
+See `server/.env.example`, `client/.env.example` and the README tables. Key server vars: `DB_*`, `JWT_SECRET`, `RATE_LIMIT_WINDOW_MS`/`RATE_LIMIT_MAX` (high default so the tests aren't throttled), `ENABLE_DEBUG_ROUTES`, `OPENROUTER_API`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`.
+
+## Subagent governance
+
+Task briefs live in `TASKS.md`. File ownership is `governance/ownership.json`; wave order is `governance/waves.json`. The parent runs `governance/check-task.sh <task-id>` before merging. Agents do not merge, push, run `rentalapi-tests`, or restart the shared server. The parent runs the Jest suite once after a wave is merged.
