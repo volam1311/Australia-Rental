@@ -18,7 +18,7 @@
         "T3"
       ],
       "after": [],
-      "status": "ready",
+      "status": "merged",
       "integrator": []
     },
     {
@@ -32,7 +32,7 @@
       "after": [
         1
       ],
-      "status": "pending",
+      "status": "running",
       "integrator": [
         "Export SEARCH_PARAM_KEYS from server/src/controllers/rentalControllers.js if the merged tasks left it unexported.",
         "Mount the favourites router in server/src/index.js: router.use(\"/favourites\", favouriteRoute).",

@@ -44,15 +44,15 @@ Request flow: `app.js` (cors, JSON body parsing, global rate limit, Swagger at `
 
 - **Controllers** do all the validation and send the CAB230-format error responses directly, through helpers in `src/utils/validationUtil.js` and `paginationUtil.js`. Those helpers write the 400 response themselves and return `null`; callers check for `null` and `return`. Keep using this pattern.
 - **Services** contain only Knex queries plus row mapping. Rental queries left-join an aggregated `ratings` subquery to get `averageRating` and `numRatings`. Formatting lives in `src/utils/ratingFormat.js`.
-- Every route handler is wrapped in `asyncHandler`, which forwards errors to `next`. There is no JSON error middleware yet (Phase 2), so unhandled errors return Express's HTML error page.
+- Every route handler is wrapped in `asyncHandler`, which forwards errors to `next`. At the end of `app.js`, a JSON 404 fallback and a final error handler turn anything unhandled into `{ error: true, message }` (500 → "Internal server error"; body-parser errors keep their 4xx status). CORS only allows origins listed in `CORS_ORIGIN`.
 - Auth is handled in `src/middleware/authMiddleware.js`. `requireAuth` and `optionalAuth` parse `Bearer` tokens and set `req.user = { email }`, and `signToken` issues tokens. The 401 message strings are asserted by tests.
 - Search allows only the params in `SEARCH_PARAM_KEYS` in `rentalControllers.js`, plus `SORTABLE_FIELDS` in `validationUtil.js`. There are 10 results per page.
-- Debug routes: `POST /ratings/debugEraseRatings` is gated by `ENABLE_DEBUG_ROUTES=true` (`src/middleware/debugRouteMiddleware.js`), and the test suite calls it. `POST /user/debugLogin` is currently **not** gated.
+- Debug routes: `POST /ratings/debugEraseRatings` and `POST /user/debugLogin` return 404 unless `ENABLE_DEBUG_ROUTES=true` (`src/middleware/debugRouteMiddleware.js`). The test suite calls both. `POST /user/register` enforces the password rules in `src/utils/passwordUtil.js` (same as the client's `authValidation.js`).
 - `src/docs/rentals-openapi.json` is the Swagger spec. Update it when you add endpoints.
 
 ## Client architecture
 
-- All API calls use `API_URL` from `src/config/api.js`, which reads `VITE_API_URL` and defaults to `https://localhost:3000`. Pages call `fetch` directly; there is no shared API client.
+- All API calls use `API_URL` from `src/config/api.js`, which reads `VITE_API_URL` and defaults to `https://localhost:3000`. All requests go through `apiFetch` in `src/utils/apiFetch.js`, which adds the Bearer token, parses JSON, and throws an `Error` carrying the API's `message` plus `.status`.
 - Auth state comes from `src/contexts/AuthContext.jsx` (token and email in localStorage under `cab230_auth_token` and `cab230_auth_email`). Protected pages are wrapped in `<RequireAuth>` in `App.jsx`.
 - Search flow: `pages/SearchRentals.jsx` owns the filter state and `activeSearchParams`. `components/search/RentalsTable.jsx` does the fetching. `title` is a **client-only** filter on the current page and is never sent to the API, because the API would return 400. Sort changes are sent to the API and trigger a refetch from page 1.
 - `pages/RatedRentals.jsx` fetches `/ratings` and then each rental separately (a known N+1 problem; PLAN Phase 2).

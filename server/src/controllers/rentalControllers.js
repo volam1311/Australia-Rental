@@ -2,7 +2,7 @@ import * as rentalService from "../services/rentalServices.js";
 import { buildPagination, parsePage } from "../utils/paginationUtil.js";
 import {SORTABLE_FIELDS, rejectAnyQuery, parseNonNegativeInt, parseNonNegativeNumber} from "../utils/validationUtil.js";
 
-const SEARCH_PARAM_KEYS = [
+export const SEARCH_PARAM_KEYS = [
   "suburb",
   "state",
   "postcode",
