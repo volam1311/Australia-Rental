@@ -1,12 +1,16 @@
 {
-  "integrationBranch": "feat/phase0-hygiene",
+  "integrationBranch": "feat/hardening-unified-search",
   "forbidden": {
     "paths": [
       "rentalapi-tests/integration.test.js",
       "server/data/embeddings.json"
     ],
-    "basenames": ["dump.sql"],
-    "extensions": [".pem"]
+    "basenames": [
+      "dump.sql"
+    ],
+    "extensions": [
+      ".pem"
+    ]
   },
   "tasks": {
     "T1": {
@@ -149,6 +153,41 @@
         "server/.dockerignore",
         "client/.dockerignore",
         "README.md"
+      ]
+    },
+    "T12": {
+      "branch": "feat/t12",
+      "wave": 5,
+      "note": "Security hardening. README.md belongs to T13 this wave; report new env vars for the parent to document.",
+      "allowed": [
+        "server/package.json",
+        "server/package-lock.json",
+        "client/package.json",
+        "client/package-lock.json",
+        "server/app.js",
+        "server/src/middleware/loginRateLimit.js",
+        "server/src/routes/userRoute.js",
+        "server/src/controllers/userController.js",
+        "server/src/utils/authInputUtil.js",
+        "docker-compose.yml",
+        "server/.env.example"
+      ]
+    },
+    "T13": {
+      "branch": "feat/t13",
+      "wave": 5,
+      "note": "Unified Ask AI search. rentalServices.js: add exports only; existing functions must behave identically.",
+      "allowed": [
+        "server/src/services/aiService.js",
+        "server/src/services/semanticSearchService.js",
+        "server/src/services/rentalServices.js",
+        "server/src/controllers/aiController.js",
+        "server/src/routes/aiRoute.js",
+        "server/src/docs/rentals-openapi.json",
+        "client/src/components/ai/*",
+        "client/src/pages/SearchRentals.jsx",
+        "README.md",
+        "CLAUDE.md"
       ]
     }
   }
