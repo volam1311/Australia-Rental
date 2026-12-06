@@ -19,6 +19,17 @@ A student demo rental-search app: React + Vite client, Express + Knex + MySQL AP
 
 Import `server/dump.sql` into MySQL (it creates the `rentals` database). The dump is not committed; get it from the course materials.
 
+#### Database migrations
+
+After importing the dump, apply the SQL files in `server/migrations/` in order. Right now there is one, which creates the `favourites` table used by `/favourites`:
+
+```bash
+cd server
+mysql -u <user> -p rentals < migrations/001_favourites.sql
+```
+
+The migration is idempotent (`CREATE TABLE IF NOT EXISTS`), so re-running it is safe. Until it is applied, the `/favourites` endpoints return `500`; nothing else depends on it.
+
 ### 2. Server
 
 ```bash
@@ -51,6 +62,43 @@ npm install
 npm test
 ```
 
+## API overview
+
+The CAB230 endpoints (`/rentals/*`, `/ratings/*`, `/user/*`) keep the exact behaviour the course test suite asserts. Everything below is additive. Full request, response and error schemas are in Swagger UI at `https://localhost:3000/docs`.
+
+| Endpoint | Auth | What it does |
+|----------|------|--------------|
+| `GET /rentals/{id}/similar` | No | Up to 6 similar listings (same suburb or state, bedrooms ±1, rent ±25%) |
+| `GET /favourites` | Yes | The user's saved rentals, newest first |
+| `PUT /favourites/{rentalId}` | Yes | Save a rental (idempotent) |
+| `DELETE /favourites/{rentalId}` | Yes | Remove a saved rental |
+| `GET /ratings/with-rentals?page=` | Yes | The user's ratings plus a summary of each rental, in one request |
+| `DELETE /ratings/rentals/{id}` | Yes | Delete the user's rating for a rental |
+| `POST /ai/parse-search` | No | Natural-language query to search filters |
+| `POST /ai/summarise-rental/{id}` | No | 3 to 6 bullet summary of a listing |
+| `POST /ai/compare-rentals` | No | Compare 2 or 3 listings: bullets, trade-offs, "best for" |
+| `POST /ai/draft-rating-comment/{id}` | Yes | Draft a rating comment for the user to edit (never auto-submitted) |
+
+Also: `POST /user/register` rejects weak passwords with `400` (at least 8 characters, with at least one letter and one number). Unknown paths return a JSON `404`, and errors and `429`s are JSON `{ error: true, message }`.
+
+## AI features
+
+The `/ai/*` endpoints call [OpenRouter](https://openrouter.ai) from the server. The client never sees the key.
+
+- **Key:** set `OPENROUTER_API` in `server/.env` only. Never put it in `client/` or in any `VITE_` variable, because those end up in the browser bundle.
+- **Model:** `OPENROUTER_MODEL`, default `nvidia/nemotron-3-ultra-550b-a55b:free`.
+- **Mock mode:** if `OPENROUTER_API` is empty, every `/ai/*` endpoint returns an offline response with `"mock": true` (a keyword parser for search, and bullets or comments built from the listing's own fields). The client shows a "mock" badge. This is enough for demos and CI.
+- **Latency:** real responses from the free model usually take 10 to 15 seconds (the server times out at 30 s). If the free model is rate-limited upstream you get `503`, and other provider failures return `502`.
+- **Rate limit:** `/ai/*` has its own per-IP limit (`AI_RATE_LIMIT_MAX` requests per `AI_RATE_LIMIT_WINDOW_MS`, default 20 per 10 minutes) on top of the global limit. Over the limit you get `429`.
+- Model output is never trusted directly. Search filters are validated against the same allowlists as `GET /rentals/search`, and listing text is sent to the model as untrusted data.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push and pull request (a newer run cancels an in-progress one for the same branch). It has two jobs:
+
+- **Client lint and build:** `npm ci`, `npm run lint` and `npm run build` in `client/` on Node 22. The `client/dist` build is uploaded as an artifact.
+- **API boot and integration tests:** starts a MySQL 8.4 service and runs `.github/scripts/api-ci.sh`. The script loads `server/dump.sql` if it is present, otherwise the empty schema in `server/ci/schema.sql`. It then applies `server/migrations/001_favourites.sql`, generates throwaway certificates and a CI `server/.env` (debug routes on, no OpenRouter key, so AI runs in mock mode), boots the API, and smoke-checks `GET /rentals/states` and the JSON `404`. Because `dump.sql` is gitignored, the `rentalapi-tests` suite only runs when the `DUMP_SQL_URL` repository secret points to a private copy of the dump. Otherwise the job passes after the smoke check and posts a notice. The API log and the Jest `report.html` are uploaded as artifacts.
+
 ## Environment variables
 
 ### `server/.env`
@@ -65,9 +113,66 @@ npm test
 | `OPENROUTER_API` | OpenRouter API key for AI features. **Server-side only, never commit.** |
 | `OPENROUTER_MODEL` | Model id, default `nvidia/nemotron-3-ultra-550b-a55b:free` |
 | `OPENROUTER_BASE_URL` | Optional, default `https://openrouter.ai/api/v1` |
+| `AI_RATE_LIMIT_WINDOW_MS`, `AI_RATE_LIMIT_MAX` | Extra per-IP limit for `/ai/*`, applied on top of the global limit. Default 20 requests per 10 min (600000 ms). Over the limit returns `429` JSON |
 
 ### `client/.env.local`
 
 | Variable | Purpose |
 |----------|---------|
 | `VITE_API_URL` | Base URL of the API, default `https://localhost:3000` |
+
+## Docker
+
+`docker-compose.yml` runs the whole stack: MySQL 8.4 (`db`), the Express API (`server`) and the built SPA served by nginx (`client`). No secrets, certs or data are baked into the images. They are mounted or injected at runtime.
+
+### Prerequisites
+
+- Docker Desktop (macOS/Windows) or Docker Engine with the Compose plugin (Linux).
+- These local files, all gitignored:
+  - `server/dump.sql`: the course dump. It is loaded into the `db` volume the first time the stack starts, then `server/migrations/001_favourites.sql` runs.
+  - `server/key.pem` and `server/cert.pem`: the self-signed HTTPS cert, mounted read-only into the API container. The container runs as a non-root user, so `key.pem` must be readable (e.g. `chmod 644 server/key.pem` on Linux).
+  - `server/.env`: loaded with `env_file`. Compose overrides `DB_HOST=db`, `DB_PORT=3306`, `DB_NAME=rentals`, `DB_USER=root`, `DB_PASSWORD` (set to `MYSQL_ROOT_PASSWORD`) and `CORS_ORIGIN=http://localhost:8080,http://localhost:5173`. Everything else (`JWT_SECRET`, `ENABLE_DEBUG_ROUTES`, `OPENROUTER_*`, rate limits) comes from the file.
+- A MySQL root password for the container in `MYSQL_ROOT_PASSWORD`. Export it in your shell or put `MYSQL_ROOT_PASSWORD=...` in a root-level `.env` file (gitignored). Compose refuses to start without it.
+
+### Run
+
+```bash
+export MYSQL_ROOT_PASSWORD=pick-a-password
+docker compose up --build
+```
+
+The first start takes a minute or so while MySQL imports the dump. The API waits until the database is healthy.
+
+- Client: http://localhost:8080
+- API: https://localhost:3000 (Swagger at https://localhost:3000/docs). Open it once in the browser and accept the self-signed certificate, or the client's requests will fail.
+
+The client bundle points at `https://localhost:3000` by default. To use a different API URL, rebuild with `VITE_API_URL=https://example:3000 docker compose build client`.
+
+### Reset the database
+
+The data lives in the named volume `db-data`, so it survives restarts. To wipe it and re-import the dump on the next start:
+
+```bash
+docker compose down -v
+docker compose up --build
+```
+
+### Run rentalapi-tests against the containers
+
+Set `ENABLE_DEBUG_ROUTES=true` in `server/.env`, restart the API (`docker compose up -d server`), then:
+
+```bash
+cd rentalapi-tests
+npm install
+npm test
+```
+
+The suite targets `https://localhost:3000`, which is the published API port. Stop any locally running API on port 3000 first.
+
+### Ports
+
+| Service | Container port | Host port | Notes |
+|---------|----------------|-----------|-------|
+| `client` (nginx) | 80 | 8080 | SPA with `index.html` fallback |
+| `server` (Express, HTTPS) | 3000 | 3000 | Same URL as local dev, so tests and the client work unchanged |
+| `db` (MySQL 8.4) | 3306 | not published | Reachable only by `server` on the compose network. A local MySQL on 3306 does not conflict |

@@ -840,6 +840,206 @@
         }
       }
     },
+    "/rentals/{id}/similar": {
+      "get": {
+        "tags": [
+          "Rentals"
+        ],
+        "description": "Returns up to 6 rentals similar to the rental with the specified id: same suburb or same state, bedrooms within 1, rent within 25%, excluding the rental itself. Results are ordered by suburb match first, then by closeness of rent. Each item has the same shape as a GET /rentals/search row. No query parameters are permitted.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rental property",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 6 similar rentals. The array is empty when nothing matches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "examples": [
+                              5
+                            ]
+                          },
+                          "title": {
+                            "type": "string",
+                            "examples": [
+                              "Stylish Waterside Living"
+                            ]
+                          },
+                          "rent": {
+                            "type": "integer",
+                            "examples": [
+                              630
+                            ]
+                          },
+                          "propertyType": {
+                            "type": "string",
+                            "examples": [
+                              "apartment"
+                            ]
+                          },
+                          "latitude": {
+                            "type": "number",
+                            "examples": [
+                              -19.32105337
+                            ]
+                          },
+                          "longitude": {
+                            "type": "number",
+                            "examples": [
+                              146.72911663
+                            ]
+                          },
+                          "postcode": {
+                            "type": "integer",
+                            "examples": [
+                              4817
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "examples": [
+                              "Qld"
+                            ]
+                          },
+                          "suburb": {
+                            "type": "string",
+                            "examples": [
+                              "Thuringowa Central"
+                            ]
+                          },
+                          "bathrooms": {
+                            "type": "integer",
+                            "examples": [
+                              1
+                            ]
+                          },
+                          "bedrooms": {
+                            "type": "integer",
+                            "examples": [
+                              2
+                            ]
+                          },
+                          "parkingSpaces": {
+                            "type": "integer",
+                            "examples": [
+                              2
+                            ]
+                          },
+                          "averageRating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "examples": [
+                              3.5
+                            ]
+                          },
+                          "numRatings": {
+                            "type": "integer",
+                            "examples": [
+                              2
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Invalid query parameters: yourParamHere. Query parameters are not permitted."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No rental exists with this ID (a non-integer ID is also treated as missing).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "No rental exists with this ID."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (global per-IP limit, RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_MS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Too many requests, please try again later."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ratings": {
       "get": {
         "tags": ["Ratings"],
@@ -1715,6 +1915,43 @@
             "description": "Bad request",
             "content": {
               "application/json": {
+                "examples": {
+                  "bodyIncomplete": {
+                    "summary": "Email or password missing",
+                    "value": {
+                      "error": true,
+                      "message": "Request body incomplete, both email and password are required"
+                    }
+                  },
+                  "passwordNotString": {
+                    "summary": "Password is not a string",
+                    "value": {
+                      "error": true,
+                      "message": "Password is required."
+                    }
+                  },
+                  "passwordTooShort": {
+                    "summary": "Password shorter than 8 characters",
+                    "value": {
+                      "error": true,
+                      "message": "Password must be at least 8 characters."
+                    }
+                  },
+                  "passwordNoLetter": {
+                    "summary": "Password has no letter",
+                    "value": {
+                      "error": true,
+                      "message": "Password must include at least one letter."
+                    }
+                  },
+                  "passwordNoNumber": {
+                    "summary": "Password has no number",
+                    "value": {
+                      "error": true,
+                      "message": "Password must include at least one number."
+                    }
+                  }
+                },
                 "schema": {
                   "type": "object",
                   "properties": {
@@ -2434,6 +2671,487 @@
                 "schema": {
                   "type": "string",
                   "examples": ["Too many requests, please try again later."]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favourites": {
+      "get": {
+        "tags": [
+          "Favourites"
+        ],
+        "description": "Lists the logged-in user's favourite rentals, most recently added first. Each item has the same shape as a GET /rentals/search row. Not paginated. Requires authorisation. No query parameters are permitted. Needs the favourites table from server/migrations/001_favourites.sql.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user's favourite rentals. The array is empty when there are none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "examples": [
+                              5
+                            ]
+                          },
+                          "title": {
+                            "type": "string",
+                            "examples": [
+                              "Stylish Waterside Living"
+                            ]
+                          },
+                          "rent": {
+                            "type": "integer",
+                            "examples": [
+                              630
+                            ]
+                          },
+                          "propertyType": {
+                            "type": "string",
+                            "examples": [
+                              "apartment"
+                            ]
+                          },
+                          "latitude": {
+                            "type": "number",
+                            "examples": [
+                              -19.32105337
+                            ]
+                          },
+                          "longitude": {
+                            "type": "number",
+                            "examples": [
+                              146.72911663
+                            ]
+                          },
+                          "postcode": {
+                            "type": "integer",
+                            "examples": [
+                              4817
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "examples": [
+                              "Qld"
+                            ]
+                          },
+                          "suburb": {
+                            "type": "string",
+                            "examples": [
+                              "Thuringowa Central"
+                            ]
+                          },
+                          "bathrooms": {
+                            "type": "integer",
+                            "examples": [
+                              1
+                            ]
+                          },
+                          "bedrooms": {
+                            "type": "integer",
+                            "examples": [
+                              2
+                            ]
+                          },
+                          "parkingSpaces": {
+                            "type": "integer",
+                            "examples": [
+                              2
+                            ]
+                          },
+                          "averageRating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "examples": [
+                              3.5
+                            ]
+                          },
+                          "numRatings": {
+                            "type": "integer",
+                            "examples": [
+                              2
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Query parameters were supplied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Invalid query parameters: foo. Query parameters are not permitted."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, malformed, expired or invalid JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Authorization header ('Bearer token') not found",
+                        "Authorization header is malformed",
+                        "JWT token has expired",
+                        "Invalid JWT token"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (global per-IP limit, RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_MS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Too many requests, please try again later."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favourites/{rentalId}": {
+      "put": {
+        "tags": [
+          "Favourites"
+        ],
+        "description": "Adds the rental with the specified id to the logged-in user's favourites. Idempotent: adding a rental that is already a favourite also returns 200. No request body. Requires authorisation. No query parameters are permitted.",
+        "parameters": [
+          {
+            "name": "rentalId",
+            "in": "path",
+            "description": "The ID of the rental property",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rental added (or already present).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Added to favourites."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Query parameters were supplied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Invalid query parameters: foo. Query parameters are not permitted."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, malformed, expired or invalid JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Authorization header ('Bearer token') not found",
+                        "Authorization header is malformed",
+                        "JWT token has expired",
+                        "Invalid JWT token"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No rental exists with this ID (a non-integer ID is also treated as missing).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "No rental exists with this ID."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (global per-IP limit, RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_MS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Too many requests, please try again later."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Favourites"
+        ],
+        "description": "Removes the rental with the specified id from the logged-in user's favourites. Requires authorisation. No query parameters are permitted.",
+        "parameters": [
+          {
+            "name": "rentalId",
+            "in": "path",
+            "description": "The ID of the rental property",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rental removed from favourites.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Removed from favourites."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Query parameters were supplied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Invalid query parameters: foo. Query parameters are not permitted."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, malformed, expired or invalid JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Authorization header ('Bearer token') not found",
+                        "Authorization header is malformed",
+                        "JWT token has expired",
+                        "Invalid JWT token"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The rental is not in the user's favourites (also returned for a non-integer or unknown ID).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "This rental is not in your favourites."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (global per-IP limit, RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_MS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Too many requests, please try again later."
+                      ]
+                    }
+                  }
                 }
               }
             }
