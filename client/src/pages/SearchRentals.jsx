@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import SearchFilters from "../components/search/SearchFilters";
 import RentalsTable from "../components/search/RentalsTable";
+import ResultsMap from "../components/search/ResultsMap";
 import PaginationControls from "../components/search/PaginationControls";
 import { apiFetch } from "../utils/apiFetch";
 import AskAiSearch from "../components/ai/AskAiSearch";
@@ -74,6 +75,7 @@ function SearchRentals() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState("table");
   const [visibleCount, setVisibleCount] = useState(0);
   const [clientFiltered, setClientFiltered] = useState(false);
   const [pageInfo, setPageInfo] = useState({
@@ -176,21 +178,56 @@ function SearchRentals() {
       <CompareTray className="mt-6" />
 
       <section className="mt-8">
+        <div className="mb-3 flex items-center justify-end">
+          <div
+            role="group"
+            aria-label="Results view"
+            className="inline-flex overflow-hidden rounded-md border border-gray-300 bg-white text-xs font-medium"
+          >
+            {[
+              ["table", "Table"],
+              ["map", "Map"],
+            ].map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={viewMode === mode}
+                onClick={() => setViewMode(mode)}
+                className={[
+                  "px-3 py-1.5 transition-colors",
+                  viewMode === mode
+                    ? "bg-blue-600 text-white"
+                    : "text-gray-700 hover:bg-gray-50",
+                ].join(" ")}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-        <RentalsTable
-          searchParams={activeSearchParams}
-          sortBy={filters.sortBy}
-          sortOrder={filters.sortOrder}
-          page={page}
-          loading={loading}
-          onLoadingChange={setLoading}
-          onError={setError}
-          onPageInfoChange={setPageInfo}
-          onVisibleCountChange={setVisibleCount}
-          onClientFilteredChange={setClientFiltered}
-          onRowClick={(r) => navigate(`/rentals/${r.id}`)}
-        />
+        {/* RentalsTable stays mounted (it owns fetching and pagination info); hidden in map view. */}
+        <div className={viewMode === "table" ? "" : "hidden"}>
+          <RentalsTable
+            searchParams={activeSearchParams}
+            sortBy={filters.sortBy}
+            sortOrder={filters.sortOrder}
+            page={page}
+            loading={loading}
+            onLoadingChange={setLoading}
+            onError={setError}
+            onPageInfoChange={setPageInfo}
+            onVisibleCountChange={setVisibleCount}
+            onClientFilteredChange={setClientFiltered}
+            onRowClick={(r) => navigate(`/rentals/${r.id}`)}
+          />
+        </div>
+
+        {viewMode === "map" ? (
+          <ResultsMap searchParams={activeSearchParams} page={page} />
+        ) : null}
 
         <PaginationControls
           pagination={

@@ -29,6 +29,7 @@ function RatingWidget({
   saving,
   error,
   onSubmit,
+  onRemove,
 }) {
   const [selectedRating, setSelectedRating] = useState(myRating);
   const [comment, setComment] = useState(myComment || "");
@@ -53,6 +54,19 @@ function RatingWidget({
       (selectedRating !== myRating || commentChanged)
     );
   }, [isAuthed, saving, selectedRating, myRating, commentChanged]);
+
+  const hasSavedRating = typeof myRating === "number";
+
+  async function handleRemove() {
+    if (!onRemove || saving) return;
+    if (!window.confirm("Remove your rating and comment for this rental?")) return;
+    const removed = await onRemove();
+    if (removed) {
+      // Reset local state even if the props were already null/"" (effects would not re-run).
+      setSelectedRating(null);
+      setComment("");
+    }
+  }
 
   const canClear =
     isAuthed &&
@@ -116,6 +130,17 @@ function RatingWidget({
               >
                 Clear
               </button>
+
+              {hasSavedRating && onRemove ? (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleRemove}
+                  className="rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  Remove rating
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -132,7 +157,7 @@ function RatingWidget({
               value={comment}
               disabled={saving}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="Sent with your rating when you press Submit."
+              placeholder="Sent with your rating when you press Submit. Leave empty to remove a saved comment."
             />
           </label>
           <div className="flex flex-wrap items-start justify-between gap-2">
