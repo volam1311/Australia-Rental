@@ -10,7 +10,13 @@ let extractorPromise = null;
 function getExtractor() {
   if (!extractorPromise) {
     extractorPromise = import("@xenova/transformers")
-      .then(({ pipeline }) => pipeline("feature-extraction", EMBEDDING_MODEL))
+      .then(({ pipeline, env }) => {
+        // node_modules is not writable for the non-root user in the Docker image.
+        if (process.env.TRANSFORMERS_CACHE) {
+          env.cacheDir = process.env.TRANSFORMERS_CACHE;
+        }
+        return pipeline("feature-extraction", EMBEDDING_MODEL);
+      })
       .catch((error) => {
         // Allow a retry on the next call instead of caching the failure.
         extractorPromise = null;
