@@ -43,7 +43,7 @@ Open `https://localhost:3000/docs` once in the browser and accept the self-signe
 
 ### 4. API tests
 
-Set `ENABLE_DEBUG_ROUTES=true` in `server/.env` (the suite wipes ratings via a debug route), start the server, then:
+Set `ENABLE_DEBUG_ROUTES=true` in `server/.env` (the suite wipes ratings and logs in via debug routes), start the server, then:
 
 ```bash
 cd rentalapi-tests
@@ -59,9 +59,9 @@ npm test
 |----------|---------|
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL connection |
 | `JWT_SECRET` | Signing secret for login tokens |
-| `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX` | Global rate limit (default is high so the test suite is not throttled) |
-| `ENABLE_DEBUG_ROUTES` | `true` enables `POST /ratings/debugEraseRatings` (needed by tests; keep `false` otherwise) |
-| `CORS_ORIGIN` | Comma-separated allowed browser origins (default `http://localhost:5173`) |
+| `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX` | Global per-IP rate limit; over the limit returns `429` JSON. Default is high (10000 per 10 min) so the test suite is not throttled |
+| `ENABLE_DEBUG_ROUTES` | `true` enables `POST /ratings/debugEraseRatings` and `POST /user/debugLogin` (needed by tests; keep `false` otherwise, they return 404) |
+| `CORS_ORIGIN` | Comma-separated browser origins allowed by CORS (default `http://localhost:5173`). Requests with no `Origin` header (curl, tests) are unaffected |
 | `OPENROUTER_API` | OpenRouter API key for AI features. **Server-side only, never commit.** |
 | `OPENROUTER_MODEL` | Model id, default `nvidia/nemotron-3-ultra-550b-a55b:free` |
 | `OPENROUTER_BASE_URL` | Optional, default `https://openrouter.ai/api/v1` |
