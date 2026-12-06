@@ -24,13 +24,42 @@ const sslOptions = {
 // Middleware
 app.use(express.json())
 app.use(express.urlencoded({ extended: false }))
-app.use(cors())
+
+// CORS: allow only the configured browser origins (comma-separated CORS_ORIGIN).
+// Requests without an Origin header (curl, rentalapi-tests) are unaffected.
+const corsOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+app.use(cors({ origin: corsOrigins }))
 
 // Swagger documentation in /docs
 app.use('/docs',swaggerUi.serve)
 app.get('/docs',swaggerUi.setup(swaggerDocument))
 app.use(rateLimitMiddleware)
 app.use(apiRouter)
+
+// JSON 404 for any path not handled above
+app.use((_req, res) => {
+  res.status(404).json({ error: true, message: "Not found" })
+})
+
+// Final error handler: always answer with CAB230-style JSON instead of an HTML page
+app.use((err, _req, res, next) => {
+  if (res.headersSent) {
+    return next(err)
+  }
+  const status = err.status || err.statusCode || 500
+  if (status >= 500) {
+    console.error(err)
+    return res.status(500).json({ error: true, message: "Internal server error" })
+  }
+  // Client errors raised by middleware, e.g. body-parser on malformed JSON
+  const message = err.type === "entity.parse.failed"
+    ? "Malformed JSON in request body"
+    : (err.expose && err.message) || "Bad request"
+  return res.status(status).json({ error: true, message })
+})
 
 // Start the server with HTTPS
 https.createServer(sslOptions, app).listen(PORT, () => {
