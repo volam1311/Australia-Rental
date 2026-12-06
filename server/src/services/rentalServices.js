@@ -63,8 +63,11 @@ function mapDetailRow(row, reviews) {
   };
 }
 
-function buildSearchQuery(filters) {
-  let query = selectRentalWithRatingStats();
+// Apply the /rentals/search filters to a query built on selectRentalWithRatingStats()
+// (the rating filters need the ratingStats join). Shared by searchRentals and the
+// filter-aware semantic matching in semanticSearchService, so both use the same semantics.
+export function applySearchFilters(baseQuery, filters) {
+  let query = baseQuery;
 
   if (filters.suburb !== undefined) {
     query = query.where("data.suburb", filters.suburb);
@@ -119,6 +122,10 @@ function buildSearchQuery(filters) {
   }
 
   return query;
+}
+
+function buildSearchQuery(filters) {
+  return applySearchFilters(selectRentalWithRatingStats(), filters);
 }
 
 // Get all the states from the database

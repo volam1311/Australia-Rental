@@ -74,7 +74,8 @@ The CAB230 endpoints (`/rentals/*`, `/ratings/*`, `/user/*`) keep the exact beha
 | `DELETE /favourites/{rentalId}` | Yes | Remove a saved rental |
 | `GET /ratings/with-rentals?page=` | Yes | The user's ratings plus a summary of each rental, in one request |
 | `DELETE /ratings/rentals/{id}` | Yes | Delete the user's rating for a rental |
-| `POST /ai/parse-search` | No | Natural-language query to search filters |
+| `POST /ai/search` | No | Unified Ask AI: query to search filters plus a vibe, and the best vibe matches within those filters |
+| `POST /ai/parse-search` | No | Natural-language query to search filters (plus optional `vibe`) |
 | `POST /ai/summarise-rental/{id}` | No | 3 to 6 bullet summary of a listing |
 | `POST /ai/compare-rentals` | No | Compare 2 or 3 listings: bullets, trade-offs, "best for" |
 | `POST /ai/draft-rating-comment/{id}` | Yes | Draft a rating comment for the user to edit (never auto-submitted) |
@@ -91,7 +92,8 @@ The `/ai/*` endpoints call [OpenRouter](https://openrouter.ai) from the server. 
 - **Latency:** real responses from the free model usually take 10 to 15 seconds (the server times out at 30 s). If the free model is rate-limited upstream you get `503`, and other provider failures return `502`.
 - **Rate limit:** `/ai/*` has its own per-IP limit (`AI_RATE_LIMIT_MAX` requests per `AI_RATE_LIMIT_WINDOW_MS`, default 20 per 10 minutes) on top of the global limit. Over the limit you get `429`.
 - Model output is never trusted directly. Search filters are validated against the same allowlists as `GET /rentals/search`, and listing text is sent to the model as untrusted data.
-- **Vibe search (`POST /ai/semantic-search`):** fuzzy matching over listing text ("quiet studio near the beach"). It uses local embeddings (`@xenova/transformers`, `all-MiniLM-L6-v2`, downloaded once, about 23 MB) and an index you build once: `cd server && npm run build-index` (about 6 minutes, writes the gitignored `server/data/embeddings.json`, about 18 MB). Without the index the endpoint returns `503`. With a key, the top candidates are re-ranked by the model with a one-line reason; if that fails or times out you still get the vector results with `"rerank": "unavailable"`. Without a key it returns vector results with `"mock": true`.
+- **Unified Ask AI search (`POST /ai/search`):** one search box on the Search page. A query like "quiet 2 bed near a park in Brisbane under $600" makes one model call, which returns the hard filters (applied to the normal results table) plus a `vibe` ("quiet, near a park"). The listings that satisfy those filters (same rules as `GET /rentals/search`) are then ranked by similarity to the vibe and shown as a "Best matches" strip. There is no AI re-rank in this path. Matching uses local embeddings (`@xenova/transformers`, `all-MiniLM-L6-v2`, downloaded once, about 23 MB) and an index you build once: `cd server && npm run build-index` (about 6 minutes, writes the gitignored `server/data/embeddings.json`, about 18 MB). Without the index you still get the filters, with `"matchesStatus": "index-missing"`. Without a key, a keyword parser extracts the filters and treats the leftover words as the vibe (`"mock": true`).
+- **`POST /ai/semantic-search`** (vibe-only matching with an optional model re-rank) is still available for API clients, but the UI no longer uses it. It returns `503` without the index.
 
 ## CI
 

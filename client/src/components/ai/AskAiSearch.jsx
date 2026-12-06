@@ -2,10 +2,12 @@ import { useState } from "react";
 import { apiFetch } from "../../utils/apiFetch";
 import { describeAiFilters } from "./aiFilters";
 import { AiError, AiLoading, AiNote } from "./AiStatus";
+import BestMatches from "./BestMatches";
 import { useAiRequest } from "./useAiRequest";
 
-// "Ask AI" box: natural-language query -> POST /ai/parse-search -> onApply(filters).
-// Shows a dismissible chip summary of what was applied.
+// Unified "Ask AI" box: natural-language query -> POST /ai/search -> onApply(filters) for the
+// results table, plus a "Best matches" strip ranked by the query's vibe within those filters.
+// Shows a dismissible chip summary of what was applied (dismissing also hides the strip).
 function AskAiSearch({ onApply }) {
   const [query, setQuery] = useState("");
   const [lastQuery, setLastQuery] = useState("");
@@ -18,12 +20,22 @@ function AskAiSearch({ onApply }) {
     setLastQuery(trimmed);
     setApplied(null);
     const result = await run((signal) =>
-      apiFetch("/ai/parse-search", { method: "POST", body: { query: trimmed }, signal })
+      apiFetch("/ai/search", { method: "POST", body: { query: trimmed }, signal })
     );
     if (!result) return;
     const filters = result.filters && typeof result.filters === "object" ? result.filters : {};
+    const vibe = typeof result.vibe === "string" && result.vibe.trim() ? result.vibe.trim() : null;
     onApply(filters);
-    setApplied({ query: trimmed, chips: describeAiFilters(filters), mock: Boolean(result.mock) });
+    const chips = describeAiFilters(filters);
+    if (vibe) chips.push(`Vibe: ${vibe}`);
+    setApplied({
+      query: trimmed,
+      chips,
+      vibe,
+      matches: Array.isArray(result.matches) ? result.matches : [],
+      matchesStatus: result.matchesStatus,
+      mock: Boolean(result.mock),
+    });
   }
 
   function handleSubmit(e) {
@@ -41,7 +53,7 @@ function AskAiSearch({ onApply }) {
             value={query}
             maxLength={500}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Describe what you're looking for… e.g. 2 bed apartment in Brisbane under $600"
+            placeholder="Describe what you're looking for… e.g. quiet 2 bed near a park in Brisbane under $600"
             disabled={loading}
           />
         </label>
@@ -56,7 +68,12 @@ function AskAiSearch({ onApply }) {
 
       {loading || error || applied ? (
         <div className="mt-3 space-y-2">
-          {loading ? <AiLoading label="Turning your description into filters..." /> : null}
+          {loading ? (
+            <AiLoading
+              label="Turning your description into filters and finding the best matches..."
+              hint="This can take ~10–15 seconds."
+            />
+          ) : null}
           {!loading && error ? (
             <AiError message={error} onRetry={lastQuery ? () => ask(lastQuery) : undefined} />
           ) : null}
@@ -91,6 +108,15 @@ function AskAiSearch({ onApply }) {
                   No specific filters recognised, so showing all rentals.
                 </p>
               )}
+              {applied.vibe ? (
+                <div className="mt-3">
+                  <BestMatches
+                    vibe={applied.vibe}
+                    matches={applied.matches}
+                    status={applied.matchesStatus}
+                  />
+                </div>
+              ) : null}
               <div className="mt-2">
                 <AiNote mock={applied.mock} />
               </div>
