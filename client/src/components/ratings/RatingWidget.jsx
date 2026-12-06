@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import DraftCommentButton from "../ai/DraftCommentButton";
+
+const MAX_COMMENT_LENGTH = 2000;
+
 function StarButton({ active, onClick, disabled, label }) {
   return (
     <button
@@ -18,17 +22,26 @@ function StarButton({ active, onClick, disabled, label }) {
   );
 }
 function RatingWidget({
+  rentalId,
   isAuthed,
   myRating,
+  myComment = "",
   saving,
   error,
   onSubmit,
 }) {
   const [selectedRating, setSelectedRating] = useState(myRating);
+  const [comment, setComment] = useState(myComment || "");
 
   useEffect(() => {
     setSelectedRating(myRating);
   }, [myRating]);
+
+  useEffect(() => {
+    setComment(myComment || "");
+  }, [myComment]);
+
+  const commentChanged = comment.trim() !== (myComment || "").trim();
 
   const canSubmit = useMemo(() => {
     return (
@@ -37,12 +50,14 @@ function RatingWidget({
       typeof selectedRating === "number" &&
       selectedRating >= 1 &&
       selectedRating <= 5 &&
-      selectedRating !== myRating
+      (selectedRating !== myRating || commentChanged)
     );
-  }, [isAuthed, saving, selectedRating, myRating]);
+  }, [isAuthed, saving, selectedRating, myRating, commentChanged]);
 
   const canClear =
-    isAuthed && !saving && (selectedRating ?? null) !== (myRating ?? null);
+    isAuthed &&
+    !saving &&
+    ((selectedRating ?? null) !== (myRating ?? null) || commentChanged);
 
   return (
     <div className="mt-6 rounded-lg border border-gray-200 bg-white p-4">
@@ -84,7 +99,7 @@ function RatingWidget({
               <button
                 type="button"
                 disabled={!canSubmit}
-                onClick={() => onSubmit(selectedRating)}
+                onClick={() => onSubmit(selectedRating, comment.trim())}
                 className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 {saving ? "Submitting..." : "Submit"}
@@ -93,7 +108,10 @@ function RatingWidget({
               <button
                 type="button"
                 disabled={!canClear}
-                onClick={() => setSelectedRating(myRating ?? null)}
+                onClick={() => {
+                  setSelectedRating(myRating ?? null);
+                  setComment(myComment || "");
+                }}
                 className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
                 Clear
@@ -102,6 +120,35 @@ function RatingWidget({
           ) : null}
         </div>
       </div>
+
+      {isAuthed ? (
+        <div className="mt-4 space-y-2">
+          <label className="block">
+            <span className="text-sm font-medium text-gray-700">Comment (optional)</span>
+            <textarea
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              rows={3}
+              maxLength={MAX_COMMENT_LENGTH}
+              value={comment}
+              disabled={saving}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Sent with your rating when you press Submit."
+            />
+          </label>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <DraftCommentButton
+              rentalId={rentalId}
+              rating={selectedRating}
+              disabled={saving}
+              onDraft={setComment}
+            />
+            <span className="text-xs text-gray-500">
+              {comment.length}/{MAX_COMMENT_LENGTH}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
       {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
     </div>
   );

@@ -7,6 +7,9 @@ import RentalFacts from "../components/rentals/RentalFacts";
 import RatingWidget from "../components/ratings/RatingWidget";
 import MiniRentalMap from "../components/rentals/MiniRentalMap";
 import { apiFetch } from "../utils/apiFetch";
+import SummarisePanel from "../components/ai/SummarisePanel";
+import AddToCompareButton from "../components/ai/AddToCompareButton";
+import CompareTray from "../components/ai/CompareTray";
 
 
 export default function RentalDetail() {
@@ -18,6 +21,7 @@ export default function RentalDetail() {
   const [error, setError] = useState("");
 
   const [myRating, setMyRating] = useState(null);
+  const [myComment, setMyComment] = useState("");
   const [savingRating, setSavingRating] = useState(false);
   const [ratingError, setRatingError] = useState("");
 
@@ -60,11 +64,13 @@ export default function RentalDetail() {
     async function loadMyRating() {
       if (!isAuthed) {
         setMyRating(null);
+        setMyComment("");
         return;
       }
       const numericId = Number(id);
       if (!id || !Number.isInteger(numericId) || numericId <= 0) {
         setMyRating(null);
+        setMyComment("");
         return;
       }
       try {
@@ -73,9 +79,11 @@ export default function RentalDetail() {
         });
         if (!alive) return;
         setMyRating(payload?.rating ?? null);
+        setMyComment(typeof payload?.comment === "string" ? payload.comment : "");
       } catch {
         if (!alive) return;
         setMyRating(null);
+        setMyComment("");
       }
     }
     loadMyRating();
@@ -91,16 +99,19 @@ export default function RentalDetail() {
     return `${Number(rental.averageRating).toFixed(1)} (${n})`;
   }, [rental]);
 
-  async function submitRating(next) {
+  async function submitRating(next, comment = "") {
     setSavingRating(true);
     setRatingError("");
     try {
+      // comment is optional (1-2000 chars); omit it when empty.
+      const body = comment ? { rating: next, comment } : { rating: next };
       await apiFetch(`/ratings/rentals/${encodeURIComponent(id)}`, {
         method: "POST",
         token,
-        body: { rating: next },
+        body,
       });
       setMyRating(next);
+      if (comment) setMyComment(comment);
     } catch (err) {
       setRatingError(err?.message || "Failed to save rating");
     } finally {
@@ -133,10 +144,16 @@ export default function RentalDetail() {
         ← Back to search
       </Link>
 
+      <CompareTray className="mt-4" />
+
       <div className="mt-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <RentalHeader rental={rental} ratingSummary={ratingSummary} />
+        <div className="mt-3">
+          <AddToCompareButton rental={{ id: Number(id), title: rental.title }} />
+        </div>
         <DescriptionBlock description={rental.description} />
         <RentalFacts rental={rental} />
+        <SummarisePanel key={id} rentalId={id} />
 
         <div className="mt-6">
           <h2 className="text-sm font-semibold text-gray-900">Location</h2>
@@ -151,8 +168,11 @@ export default function RentalDetail() {
         </div>
 
         <RatingWidget
+          key={id}
+          rentalId={id}
           isAuthed={isAuthed}
           myRating={myRating}
+          myComment={myComment}
           saving={savingRating}
           error={ratingError}
           onSubmit={submitRating}
