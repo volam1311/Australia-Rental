@@ -1,4 +1,4 @@
-// Helpers for turning POST /ai/parse-search `filters` into SearchRentals filter state.
+// Helpers for turning POST /ai/search (or /ai/parse-search) `filters` into SearchRentals filter state.
 
 const STRING_KEYS = [
   "suburb",
