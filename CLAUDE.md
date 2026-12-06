@@ -15,7 +15,7 @@ Aussie Rentals, a CAB230 (QUT Web Computing) student project that is now being e
 ## Commands
 
 ```bash
-# Server (needs MySQL with server/dump.sql imported, server/.env, and key.pem/cert.pem in server/)
+# Server (needs MySQL with server/dump.sql imported plus server/migrations/*.sql applied, server/.env, and key.pem/cert.pem in server/)
 cd server && npm run dev          # nodemon app.js, https://localhost:3000
 cd server && npm start            # node app.js
 
@@ -31,6 +31,8 @@ cd rentalapi-tests && npx jest --config jest.config.json --runInBand -t "search"
 
 The server has no unit tests or linter. `rentalapi-tests` is the only test suite.
 
+CI (`.github/workflows/ci.yml`): a client job runs `npm ci && npm run lint && npm run build`; an API job boots the server against a MySQL 8.4 service via `.github/scripts/api-ci.sh` (dump or `server/ci/schema.sql`, then the favourites migration, mock-mode AI, smoke checks on `/rentals/states` and the JSON 404). `rentalapi-tests` only runs in CI when the `DUMP_SQL_URL` secret is set, so a green CI run does not by itself mean the suite passed.
+
 ## Hard constraints
 
 - **The CAB230 API contract is frozen.** `rentalapi-tests/integration.test.js` asserts exact status codes, error messages and response shapes (for example `{ error: true, message }`, and 400 on any unknown query param). New work must be additive: add new routes or params, never change the behaviour of existing endpoints in a way that breaks a test.
@@ -40,7 +42,7 @@ The server has no unit tests or linter. `rentalapi-tests` is the only test suite
 
 ## Server architecture
 
-Request flow: `app.js` (cors, JSON body parsing, global rate limit, Swagger at `/docs`, HTTPS listener) → `src/index.js` (mounts `/rentals`, `/user` and `/ratings`) → `src/routes/*Route.js` → `src/controllers/*` → `src/services/*` → Knex (`src/config/database.js` reads `knexfile.js`, which reads `DB_*` env vars).
+Request flow: `app.js` (cors, JSON body parsing, global rate limit, Swagger at `/docs`, HTTPS listener) → `src/index.js` (mounts `/rentals`, `/user`, `/ratings`, `/ai` and `/favourites`) → `src/routes/*Route.js` → `src/controllers/*` → `src/services/*` → Knex (`src/config/database.js` reads `knexfile.js`, which reads `DB_*` env vars).
 
 - **Controllers** do all the validation and send the CAB230-format error responses directly, through helpers in `src/utils/validationUtil.js` and `paginationUtil.js`. Those helpers write the 400 response themselves and return `null`; callers check for `null` and `return`. Keep using this pattern.
 - **Services** contain only Knex queries plus row mapping. Rental queries left-join an aggregated `ratings` subquery to get `averageRating` and `numRatings`. Formatting lives in `src/utils/ratingFormat.js`.
@@ -48,18 +50,22 @@ Request flow: `app.js` (cors, JSON body parsing, global rate limit, Swagger at `
 - Auth is handled in `src/middleware/authMiddleware.js`. `requireAuth` and `optionalAuth` parse `Bearer` tokens and set `req.user = { email }`, and `signToken` issues tokens. The 401 message strings are asserted by tests.
 - Search allows only the params in `SEARCH_PARAM_KEYS` in `rentalControllers.js`, plus `SORTABLE_FIELDS` in `validationUtil.js`. There are 10 results per page.
 - Debug routes: `POST /ratings/debugEraseRatings` and `POST /user/debugLogin` return 404 unless `ENABLE_DEBUG_ROUTES=true` (`src/middleware/debugRouteMiddleware.js`). The test suite calls both. `POST /user/register` enforces the password rules in `src/utils/passwordUtil.js` (same as the client's `authValidation.js`).
-- `src/docs/rentals-openapi.json` is the Swagger spec. Update it when you add endpoints.
+- **AI module** (`/ai/*`): `services/openRouterClient.js` (fetch to OpenRouter, 30 s timeout, maps failures to `AiServiceError`: upstream 429 → 503, everything else → 502; strips code fences and parses JSON itself) → `services/aiService.js` (prompts, untrusted-data delimiting, output sanitising) → `controllers/aiController.js` (validation, `runAi` turns `AiServiceError` into `{ error: true, message }`). With `OPENROUTER_API` empty, `aiService` returns offline results with `mock: true` (keyword parser for parse-search, field-based bullets/comments), which is what CI and offline demos use. Model output is never trusted: `sanitizeFilters` keeps only `SEARCH_PARAM_KEYS` (minus `page`) with values checked against the live states/property types and `SORTABLE_FIELDS`, so the client can pass the result straight to `/rentals/search`. `/ai` has its own stricter limiter (`middleware/aiRateLimit.js`, applied before `requireAuth`) on top of the global one.
+- **Favourites** (`/favourites`, all `requireAuth`) need the `favourites` table from `server/migrations/001_favourites.sql`, which is not in `dump.sql`. Migrations are plain idempotent SQL files applied by hand (and by CI); there is no migration runner. Add a new numbered file rather than editing an applied one. Without the table, `/favourites` returns 500 and nothing else breaks.
+- **Additive read endpoints** reuse `selectRentalWithRatingStats` + `mapSearchRow` from `rentalServices.js`, so favourites and `GET /rentals/:id/similar` return exactly the search-row shape. `/:id/similar` must stay registered before `/:id`. `GET /ratings/with-rentals` is a single join (rating + rental summary) and exists so the client does not have to fetch each rated rental; `GET /ratings` itself is unchanged.
+- `src/docs/rentals-openapi.json` is the Swagger spec. Update it when you add endpoints, by inserting text: do not run it through a JSON formatter, because existing CAB230 paths must stay byte-identical (several still describe the pre-T1 `text/html` 429, which is intentional).
 
 ## Client architecture
 
 - All API calls use `API_URL` from `src/config/api.js`, which reads `VITE_API_URL` and defaults to `https://localhost:3000`. All requests go through `apiFetch` in `src/utils/apiFetch.js`, which adds the Bearer token, parses JSON, and throws an `Error` carrying the API's `message` plus `.status`.
 - Auth state comes from `src/contexts/AuthContext.jsx` (token and email in localStorage under `cab230_auth_token` and `cab230_auth_email`). Protected pages are wrapped in `<RequireAuth>` in `App.jsx`.
 - Search flow: `pages/SearchRentals.jsx` owns the filter state and `activeSearchParams`. `components/search/RentalsTable.jsx` does the fetching. `title` is a **client-only** filter on the current page and is never sent to the API, because the API would return 400. Sort changes are sent to the API and trigger a refetch from page 1.
-- `pages/RatedRentals.jsx` fetches `/ratings` and then each rental separately (a known N+1 problem; PLAN Phase 2).
+- `pages/RatedRentals.jsx` currently fetches `/ratings` and then each rental separately (N+1); this is being replaced by a single `GET /ratings/with-rentals` call.
+- AI UI lives in `components/ai/`. Every AI call goes through `useAiRequest`, which keeps failures as an error string so an AI outage never breaks browsing, and aborts stale requests. `aiFilters.js` maps parse-search `filters` onto the search page's string-valued filter state. The compare selection (max 3 `{ id, title }`) lives in `compareStore.js` in `sessionStorage`, exposed through `useSyncExternalStore` with a custom change event, and `/compare` (`pages/CompareRentals.jsx`) reads it. AI panels show a "mock" badge when the response has `mock: true`.
 
 ## Environment
 
-See `server/.env.example`, `client/.env.example` and the README tables. Key server vars: `DB_*`, `JWT_SECRET`, `RATE_LIMIT_WINDOW_MS`/`RATE_LIMIT_MAX` (high default so the tests aren't throttled), `ENABLE_DEBUG_ROUTES`, `OPENROUTER_API`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`.
+See `server/.env.example`, `client/.env.example` and the README tables. Key server vars: `DB_*`, `JWT_SECRET`, `RATE_LIMIT_WINDOW_MS`/`RATE_LIMIT_MAX` (high default so the tests aren't throttled), `AI_RATE_LIMIT_WINDOW_MS`/`AI_RATE_LIMIT_MAX` (default 20 per 10 min, `/ai` only), `ENABLE_DEBUG_ROUTES`, `OPENROUTER_API`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`.
 
 ## Subagent governance
 
