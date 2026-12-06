@@ -81,7 +81,7 @@
       "after": [
         4
       ],
-      "status": "running",
+      "status": "merged",
       "integrator": [
         "Document LOGIN_RATE_LIMIT_* env vars in README after merging T12.",
         "Run rentalapi-tests and check /docs loads with helmet enabled."
