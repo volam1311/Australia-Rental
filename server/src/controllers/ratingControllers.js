@@ -72,5 +72,46 @@ export async function postRentalRating(req,res){
     res.status(201).json(saved);
 }
 
+// List the user's ratings with a summary of each rated rental (same validation and pagination as GET /ratings)
+export async function listUserRatingsWithRentals(req,res){
+    const allowed = new Set(["page"])
+    const unknown = Object.keys(req.query).filter((key) => !allowed.has(key));
+    if (unknown.length > 0){
+        return res.status(400).json({
+            error: true,
+            message: `Invalid query parameters: ${unknown.join(", ")}. Query parameters are not permitted.`,
+        });
+    }
+    const page = parsePage(req.query, res);
+    if (page === null){
+        return;
+    }
+    const perPage = 20;
+    const {data, total} = await ratingService.getUserRatingsWithRentals(req.user.email, page, perPage);
+    res.json({data, pagination: buildPagination(total, page, perPage)});
+}
+
+// Delete the user's rating for a specific rental
+export async function deleteRentalRating(req,res){
+    if(!rejectAnyQuery(req.query,res)){
+        return;
+    }
+    const rentalId = Number(req.params.id);
+    if(!Number.isInteger(rentalId) || !(await ratingService.rentalExists(rentalId))){
+        return res.status(404).json({
+            error: true,
+            message:"No rental exists with this ID."
+        })
+    }
+    const deleted = await ratingService.deleteUserRatingForRental(req.user.email, rentalId);
+    if(!deleted){
+        return res.status(404).json({
+            error: true,
+            message:"No rating found for this rental."
+        })
+    }
+    res.json({message: "Rating deleted."});
+}
+
 
 
