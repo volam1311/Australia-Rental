@@ -2143,6 +2143,891 @@
           }
         }
       }
+    },
+    "/ai/parse-search": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "description": "Converts a natural-language rental search into allow-listed filters for GET /rentals/search. The server never runs model output as SQL; the client sends the returned filters to the existing search endpoint.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              },
+              "examples": {
+                "example": {
+                  "value": {
+                    "query": "2 bed apartment in Kelvin Grove QLD under $600 with parking"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Filters extracted from the query.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filters": {
+                      "type": "object",
+                      "description": "Only allow-listed GET /rentals/search parameters (never page). Invalid values from the model are dropped.",
+                      "properties": {
+                        "suburb": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "description": "One of GET /rentals/states"
+                        },
+                        "postcode": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9999
+                        },
+                        "minimumRent": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "maximumRent": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minimumBathrooms": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "maximumBathrooms": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minimumBedrooms": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "maximumBedrooms": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minimumParking": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "maximumParking": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "propertyTypes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Subset of GET /rentals/property-types"
+                        },
+                        "minimumRating": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "maximumRating": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "sortBy": {
+                          "type": "string",
+                          "description": "A sortable field of GET /rentals/search"
+                        },
+                        "sortOrder": {
+                          "type": "string",
+                          "enum": [
+                            "asc",
+                            "desc"
+                          ]
+                        }
+                      }
+                    },
+                    "mock": {
+                      "type": "boolean",
+                      "description": "Present (true) only when OPENROUTER_API is unset and a canned offline response was returned.",
+                      "examples": [
+                        true
+                      ]
+                    }
+                  },
+                  "examples": [
+                    {
+                      "filters": {
+                        "suburb": "Kelvin Grove",
+                        "state": "Qld",
+                        "maximumRent": 600,
+                        "minimumBedrooms": 2,
+                        "minimumParking": 1,
+                        "propertyTypes": [
+                          "apartment"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid query.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Request body must include 'query': a string of 1-500 characters."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many AI requests (stricter /ai limit, AI_RATE_LIMIT_MAX per AI_RATE_LIMIT_WINDOW_MS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Too many AI requests, please try again later."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The AI provider failed, timed out or returned invalid JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "AI service returned invalid JSON."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The free model is rate-limited upstream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "AI service is busy (free model rate-limited). Try again shortly."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/summarise-rental/{id}": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "description": "Returns 3-6 short bullet points summarising one rental.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rental property",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Summary bullets.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "bullets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 3,
+                      "maxItems": 6
+                    },
+                    "mock": {
+                      "type": "boolean",
+                      "description": "Present (true) only when OPENROUTER_API is unset and a canned offline response was returned.",
+                      "examples": [
+                        true
+                      ]
+                    }
+                  },
+                  "examples": [
+                    {
+                      "id": 3,
+                      "bullets": [
+                        "Rent $580 per week for a 3-bedroom, 1-bathroom house in Moranbah, QLD 4744.",
+                        "Three secure parking spaces plus a large powered shed.",
+                        "Fully fenced yard; pets allowed."
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No rental exists with this ID (a non-integer ID is also treated as missing).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "No rental exists with this ID."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many AI requests (stricter /ai limit, AI_RATE_LIMIT_MAX per AI_RATE_LIMIT_WINDOW_MS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Too many AI requests, please try again later."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The AI provider failed, timed out or returned invalid JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "AI service returned invalid JSON."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The free model is rate-limited upstream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "AI service is busy (free model rate-limited). Try again shortly."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/compare-rentals": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "description": "Compares 2-3 rentals side by side: per-listing bullets, trade-offs and a 'best for' label.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "uniqueItems": true
+                  }
+                }
+              },
+              "examples": {
+                "example": {
+                  "value": {
+                    "ids": [
+                      1,
+                      2,
+                      3
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Comparison of the requested rentals, in request order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "listings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "bullets": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "tradeOffs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "bestFor": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "mock": {
+                      "type": "boolean",
+                      "description": "Present (true) only when OPENROUTER_API is unset and a canned offline response was returned.",
+                      "examples": [
+                        true
+                      ]
+                    }
+                  },
+                  "examples": [
+                    {
+                      "listings": [
+                        {
+                          "id": 1,
+                          "title": "Auburn Townhouse For Lease",
+                          "bullets": [
+                            "4-bedroom townhouse with 2-car garage",
+                            "$1,200/week in Auburn, NSW"
+                          ]
+                        },
+                        {
+                          "id": 2,
+                          "title": "STUDIO ART-DECO APARTMENT",
+                          "bullets": [
+                            "Art Deco studio in Darlinghurst",
+                            "$420/week near Oxford St"
+                          ]
+                        }
+                      ],
+                      "tradeOffs": [
+                        "Auburn costs about 3x Darlinghurst per week."
+                      ],
+                      "bestFor": [
+                        {
+                          "id": 1,
+                          "label": "Best for families needing space"
+                        },
+                        {
+                          "id": 2,
+                          "label": "Best for inner-city living on a budget"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ids is not an array of 2-3 unique integers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Request body must include 'ids': an array of 2-3 unique integer rental IDs."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "One of the ids does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "No rental exists with ID 99999999."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many AI requests (stricter /ai limit, AI_RATE_LIMIT_MAX per AI_RATE_LIMIT_WINDOW_MS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Too many AI requests, please try again later."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The AI provider failed, timed out or returned invalid JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "AI service returned invalid JSON."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The free model is rate-limited upstream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "AI service is busy (free model rate-limited). Try again shortly."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/draft-rating-comment/{id}": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "description": "Drafts a rating comment matching the given star rating. The text is a suggestion for the user to edit; it is never submitted automatically. This endpoint requires authorisation to use.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rental property",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "rating"
+                ],
+                "properties": {
+                  "rating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              },
+              "examples": {
+                "example": {
+                  "value": {
+                    "rating": 4
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft comment (at most 2000 characters).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "comment": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "mock": {
+                      "type": "boolean",
+                      "description": "Present (true) only when OPENROUTER_API is unset and a canned offline response was returned.",
+                      "examples": [
+                        true
+                      ]
+                    }
+                  },
+                  "examples": [
+                    {
+                      "comment": "A solid 4-bedroom townhouse in Auburn. For $1200 per week it was comfortable and well located."
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "rating is not an integer from 1 to 5.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Request body must include 'rating': an integer from 1 to 5."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, malformed, expired or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Authorization header ('Bearer token') not found"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No rental exists with this ID (a non-integer ID is also treated as missing).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "No rental exists with this ID."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many AI requests (stricter /ai limit, AI_RATE_LIMIT_MAX per AI_RATE_LIMIT_WINDOW_MS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Too many AI requests, please try again later."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The AI provider failed, timed out or returned invalid JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "AI service returned invalid JSON."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The free model is rate-limited upstream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "AI service is busy (free model rate-limited). Try again shortly."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
