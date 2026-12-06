@@ -1,5 +1,6 @@
 import * as userService from "../services/userServices.js";
 import {isValidDateString,isPastDate} from "../utils/validationUtil.js";
+import { validatePassword } from "../utils/passwordUtil.js";
 
 // Register a new user
 export async function register(req, res) {
@@ -9,6 +10,14 @@ export async function register(req, res) {
       error: true,
       message:
         "Request body incomplete, both email and password are required",
+    });
+  }
+
+  const passwordCheck = validatePassword(password);
+  if (!passwordCheck.ok) {
+    return res.status(400).json({
+      error: true,
+      message: passwordCheck.message,
     });
   }
 
