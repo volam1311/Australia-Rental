@@ -1,0 +1,10 @@
+node_modules
+npm-debug.log*
+.env
+.env.*
+!.env.example
+*.pem
+dump.sql
+.DS_Store
+Dockerfile
+.dockerignore
