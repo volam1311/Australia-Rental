@@ -1,0 +1,90 @@
+# Aussie Rentals: full stack (MySQL + Express API + nginx-served SPA).
+#
+#   MYSQL_ROOT_PASSWORD=<pick-one> docker compose up --build
+#
+# MYSQL_ROOT_PASSWORD can also go in a root-level .env file (gitignored).
+# Needs server/.env, server/dump.sql, server/key.pem and server/cert.pem on the host.
+# None of them are copied into images; they are mounted or injected at runtime.
+
+name: aussie-rentals
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: rentals
+    volumes:
+      - db-data:/var/lib/mysql
+      # Init scripts run once, on an empty data volume, in file-name order:
+      # the course dump first, then the favourites migration.
+      # The dump's CREATE USER 'user'@'localhost' / GRANT lines succeed on a fresh
+      # server and are harmless; the API connects as root over the compose network.
+      - type: bind
+        source: ./server/dump.sql
+        target: /docker-entrypoint-initdb.d/01-dump.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./server/migrations/001_favourites.sql
+        target: /docker-entrypoint-initdb.d/02-favourites.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    # 3306 is intentionally not published; only the server talks to MySQL.
+
+  server:
+    build:
+      context: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: ./server/.env
+        required: true
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: rentals
+      # The dump's 'user' account is localhost-only, so connect as root inside compose.
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+      CORS_ORIGIN: http://localhost:8080,http://localhost:5173
+    volumes:
+      - type: bind
+        source: ./server/key.pem
+        target: /app/key.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./server/cert.pem
+        target: /app/cert.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "3000:3000"
+
+  client:
+    build:
+      context: ./client
+      args:
+        VITE_API_URL: ${VITE_API_URL:-https://localhost:3000}
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "8080:80"
+
+volumes:
+  db-data:

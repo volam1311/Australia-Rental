@@ -1,0 +1,17 @@
+.git
+.github
+.claude
+.cursor
+.vscode
+**/node_modules
+rentalapi-tests/node_modules
+rentalapi-tests/report.html
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/dump.sql
+server/data/embeddings.json
+client/dist
+client/report.pdf
+**/.DS_Store
