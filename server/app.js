@@ -14,13 +14,7 @@ import rateLimitMiddleware from "./src/middleware/rateLimitMiddleware.js"
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const app = express()
-const PORT = 3000
-
-// Read the SSL cerificates and key files
-const sslOptions = {
-  key: fs.readFileSync(path.join(__dirname, "key.pem")),
-  cert: fs.readFileSync(path.join(__dirname, "cert.pem")),
-}
+const PORT = Number(process.env.PORT) || 3000
 
 // Never advertise the framework (helmet removes the header too; this is belt and braces).
 app.disable("x-powered-by")
@@ -80,7 +74,18 @@ app.use((err, _req, res, next) => {
   return res.status(status).json({ error: true, message })
 })
 
-// Start the server with HTTPS
-https.createServer(sslOptions, app).listen(PORT, () => {
-  console.log(`Server is running at https://localhost:${PORT}`)
-})
+// Render terminates HTTPS and forwards plain HTTP to $PORT. Locally and in
+// Docker the process keeps the self-signed certificate on https://localhost:3000.
+if (process.env.RENDER === "true") {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server is running on port ${PORT}`)
+  })
+} else {
+  const sslOptions = {
+    key: fs.readFileSync(path.join(__dirname, "key.pem")),
+    cert: fs.readFileSync(path.join(__dirname, "cert.pem")),
+  }
+  https.createServer(sslOptions, app).listen(PORT, () => {
+    console.log(`Server is running at https://localhost:${PORT}`)
+  })
+}
