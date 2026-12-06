@@ -6,7 +6,7 @@ import DescriptionBlock from "../components/rentals/DescriptionBlock";
 import RentalFacts from "../components/rentals/RentalFacts";
 import RatingWidget from "../components/ratings/RatingWidget";
 import MiniRentalMap from "../components/rentals/MiniRentalMap";
-import { API_URL } from "../config/api";
+import { apiFetch } from "../utils/apiFetch";
 
 
 export default function RentalDetail() {
@@ -33,10 +33,13 @@ export default function RentalDetail() {
         if (!id || !Number.isInteger(numericId) || numericId <= 0) {
           throw new Error("Invalid rental id.");
         }
-        const res = await fetch(`${API_URL}/rentals/${encodeURIComponent(id)}`);
-        if (res.status === 404) throw new Error("Rental not found.");
-        if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-        const data = await res.json();
+        let data;
+        try {
+          data = await apiFetch(`/rentals/${encodeURIComponent(id)}`);
+        } catch (err) {
+          if (err?.status === 404) throw new Error("Rental not found.");
+          throw err;
+        }
         if (!alive) return;
         setRental(data);
       } catch (err) {
@@ -65,15 +68,9 @@ export default function RentalDetail() {
         return;
       }
       try {
-        const res = await fetch(
-          `${API_URL}/ratings/rentals/${encodeURIComponent(id)}`,
-          {
-            method: "GET",
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-        const payload = await res.json();
+        const payload = await apiFetch(`/ratings/rentals/${encodeURIComponent(id)}`, {
+          token,
+        });
         if (!alive) return;
         setMyRating(payload?.rating ?? null);
       } catch {
@@ -98,15 +95,11 @@ export default function RentalDetail() {
     setSavingRating(true);
     setRatingError("");
     try {
-      const res = await fetch(`${API_URL}/ratings/rentals/${encodeURIComponent(id)}`, {
+      await apiFetch(`/ratings/rentals/${encodeURIComponent(id)}`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ rating: next }),
+        token,
+        body: { rating: next },
       });
-      if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
       setMyRating(next);
     } catch (err) {
       setRatingError(err?.message || "Failed to save rating");
