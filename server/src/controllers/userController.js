@@ -1,6 +1,7 @@
 import * as userService from "../services/userServices.js";
 import {isValidDateString,isPastDate} from "../utils/validationUtil.js";
 import { validatePassword } from "../utils/passwordUtil.js";
+import { requireStringCredentials, requirePlausibleEmail } from "../utils/authInputUtil.js";
 
 // Register a new user
 export async function register(req, res) {
@@ -12,6 +13,8 @@ export async function register(req, res) {
         "Request body incomplete, both email and password are required",
     });
   }
+  if (!requireStringCredentials(res, email, password)) return;
+  if (!requirePlausibleEmail(res, email)) return;
 
   const passwordCheck = validatePassword(password);
   if (!passwordCheck.ok) {
@@ -43,6 +46,7 @@ export async function login(req, res) {
         "Request body incomplete, both email and password are required",
     });
   }
+  if (!requireStringCredentials(res, email, password)) return;
 
   const result = await userService.loginUser(email, password, 86400);
   if (!result) {
@@ -65,6 +69,7 @@ export async function debugLogin(req, res) {
         "Request body incomplete, both email and password are required",
     });
   }
+  if (!requireStringCredentials(res, email, password)) return;
 
   const result = await userService.loginUser(email, password, 1);
   if (!result) {

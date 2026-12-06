@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express"
 import cors from "cors"
+import helmet from "helmet"
 import fs from "fs"
 import https from "https"
 import path from "path"
@@ -20,6 +21,24 @@ const sslOptions = {
   key: fs.readFileSync(path.join(__dirname, "key.pem")),
   cert: fs.readFileSync(path.join(__dirname, "cert.pem")),
 }
+
+// Never advertise the framework (helmet removes the header too; this is belt and braces).
+app.disable("x-powered-by")
+
+// Security headers.
+// - contentSecurityPolicy off: this is a JSON API, and Swagger UI at /docs needs
+//   inline scripts/styles that helmet's default CSP would block.
+// - strictTransportSecurity off: HSTS on localhost would make browsers force the
+//   http clients (:5173 dev, :8080 compose) onto https.
+// - crossOriginResourcePolicy cross-origin: the SPA on another origin must be able
+//   to read API responses (CORS still decides which origins are allowed).
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    strictTransportSecurity: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+)
 
 // Middleware
 app.use(express.json())
