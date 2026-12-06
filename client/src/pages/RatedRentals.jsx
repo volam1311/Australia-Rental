@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import { API_URL } from "../config/api";
 
-const API_URL = "http://4.237.58.241:3000";
 
 function formatDateTime(value) {
   try {

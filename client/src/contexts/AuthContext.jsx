@@ -1,10 +1,10 @@
 import { createContext, useContext, useMemo, useState } from "react";
+import { API_URL } from "../config/api";
 
 const AuthContext = createContext(null);
 
 const STORAGE_KEY = "cab230_auth_token";
 const EMAIL_KEY = "cab230_auth_email";
-const API_URL = "http://4.237.58.241:3000";
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem(STORAGE_KEY) || "");
@@ -35,7 +35,6 @@ export function AuthProvider({ children }) {
     const nextToken = payload?.token;
     if (!nextToken) throw new Error("Login did not return a token");
     localStorage.setItem(STORAGE_KEY, nextToken);
-    localStorage.setItem("token", nextToken);
     localStorage.setItem(EMAIL_KEY, nextEmail);
     setToken(nextToken);
     setEmail(nextEmail);
@@ -62,7 +61,6 @@ export function AuthProvider({ children }) {
 
   function logout() {
     localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem("token");
     localStorage.removeItem(EMAIL_KEY);
     setToken("");
     setEmail("");

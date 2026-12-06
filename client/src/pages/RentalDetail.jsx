@@ -6,8 +6,8 @@ import DescriptionBlock from "../components/rentals/DescriptionBlock";
 import RentalFacts from "../components/rentals/RentalFacts";
 import RatingWidget from "../components/ratings/RatingWidget";
 import MiniRentalMap from "../components/rentals/MiniRentalMap";
+import { API_URL } from "../config/api";
 
-const API_URL = "http://4.237.58.241:3000";
 
 export default function RentalDetail() {
   const { id } = useParams();

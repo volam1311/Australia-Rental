@@ -3,13 +3,15 @@ import { useNavigate } from "react-router-dom";
 import SearchFilters from "../components/search/SearchFilters";
 import RentalsTable from "../components/search/RentalsTable";
 import PaginationControls from "../components/search/PaginationControls";
+import { API_URL } from "../config/api";
 
-const API_URL = "http://4.237.58.241:3000";
 
 function normalizeFiltersToParams(filters) {
   const q = { ...filters };
-  delete q.sortBy;
-  delete q.sortOrder;
+  if (!q.sortBy) {
+    delete q.sortBy;
+    delete q.sortOrder;
+  }
   const intFields = [
     "postcode",
     "minimumRent",
@@ -133,6 +135,11 @@ function SearchRentals() {
 
   function updateFilter(key, value) {
     setFilters((prev) => ({ ...prev, [key]: value }));
+    // Sorting is applied server-side, so refetch from page 1 as soon as it changes
+    if (key === "sortBy" || key === "sortOrder") {
+      setPage(1);
+      setActiveSearchParams((prev) => ({ ...prev, [key]: value }));
+    }
   }
 
   function togglePropertyType(pt) {

@@ -4,9 +4,9 @@ import { AgGridReact } from "ag-grid-react";
 import { AllCommunityModule, ModuleRegistry } from "ag-grid-community";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-quartz.css";
+import { API_URL } from "../../config/api";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
-const API_URL = "http://4.237.58.241:3000";
 const MAX_TABLE_HEIGHT = 640;
 const HEADER_HEIGHT = 40;
 const ROW_HEIGHT = 112;
@@ -14,6 +14,8 @@ const ROW_HEIGHT = 112;
 function buildSearchUrl(params) {
   const qs = new URLSearchParams();
   for (const [key, value] of Object.entries(params || {})) {
+    // title is a client-side filter only; the API rejects unknown params with 400
+    if (key === "title") continue;
     if (value === undefined || value === null || value === "") continue;
     if (Array.isArray(value)) {
       for (const v of value) {
