@@ -6,6 +6,7 @@ import ResultsMap from "../components/search/ResultsMap";
 import PaginationControls from "../components/search/PaginationControls";
 import { apiFetch } from "../utils/apiFetch";
 import AskAiSearch from "../components/ai/AskAiSearch";
+import VibeSearch from "../components/ai/VibeSearch";
 import CompareTray from "../components/ai/CompareTray";
 import { mergeAiFilters } from "../components/ai/aiFilters";
 
@@ -165,6 +166,7 @@ function SearchRentals() {
       </div>
 
       <AskAiSearch onApply={applyAiFilters} />
+      <VibeSearch />
 
       <SearchFilters
         states={states}

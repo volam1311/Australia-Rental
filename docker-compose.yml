@@ -1,8 +1,9 @@
 # Aussie Rentals: full stack (MySQL + Express API + nginx-served SPA).
 #
-#   MYSQL_ROOT_PASSWORD=<pick-one> docker compose up --build
+#   docker compose up --build
 #
-# MYSQL_ROOT_PASSWORD can also go in a root-level .env file (gitignored).
+# Put MYSQL_ROOT_PASSWORD=<pick-one> in server/.env (gitignored). Both the db and
+# server containers read it from there, so no shell variable or root .env is needed.
 # Needs server/.env, server/dump.sql, server/key.pem and server/cert.pem on the host.
 # None of them are copied into images; they are mounted or injected at runtime.
 
@@ -12,8 +13,12 @@ services:
   db:
     image: mysql:8.4
     restart: unless-stopped
+    # MYSQL_ROOT_PASSWORD comes from server/.env. Compose's ${...} interpolation
+    # only reads the shell or a root .env, so pass the file to the container instead.
+    env_file:
+      - path: ./server/.env
+        required: true
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: rentals
     volumes:
       - db-data:/var/lib/mysql
@@ -56,8 +61,8 @@ services:
       DB_PORT: "3306"
       DB_NAME: rentals
       # The dump's 'user' account is localhost-only, so connect as root inside compose.
+      # DB_PASSWORD is set from MYSQL_ROOT_PASSWORD (from server/.env) in `command` below.
       DB_USER: root
-      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
       CORS_ORIGIN: http://localhost:8080,http://localhost:5173
     volumes:
       - type: bind
@@ -72,6 +77,10 @@ services:
         read_only: true
         bind:
           create_host_path: false
+    command:
+      - sh
+      - -c
+      - '[ -n "$$MYSQL_ROOT_PASSWORD" ] || { echo "Set MYSQL_ROOT_PASSWORD in server/.env" >&2; exit 1; }; export DB_PASSWORD="$$MYSQL_ROOT_PASSWORD"; exec node app.js'
     ports:
       - "3000:3000"
 

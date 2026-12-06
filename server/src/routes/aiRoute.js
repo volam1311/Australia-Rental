@@ -14,5 +14,6 @@ router.post("/parse-search", asyncHandler(aiController.parseSearch));
 router.post("/summarise-rental/:id", asyncHandler(aiController.summariseRental));
 router.post("/compare-rentals", asyncHandler(aiController.compareRentals));
 router.post("/draft-rating-comment/:id", requireAuth, asyncHandler(aiController.draftRatingComment));
+router.post("/semantic-search", asyncHandler(aiController.semanticSearch));
 
 export default router;

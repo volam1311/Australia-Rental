@@ -1,5 +1,6 @@
 import * as aiService from "../services/aiService.js";
 import { AiServiceError } from "../services/openRouterClient.js";
+import * as semanticSearchService from "../services/semanticSearchService.js";
 
 const NO_RENTAL_MESSAGE = "No rental exists with this ID.";
 
@@ -113,4 +114,26 @@ export async function draftRatingComment(req, res) {
     return sendError(res, 404, NO_RENTAL_MESSAGE);
   }
   res.json(result);
+}
+
+// POST /ai/semantic-search  { query: 1-300 chars, limit?: 1-20 } -> { results, mock?, rerank? }
+export async function semanticSearch(req, res) {
+  const query = req.body?.query;
+  if (typeof query !== "string" || query.trim().length < 1 || query.trim().length > 300) {
+    return sendError(
+      res,
+      400,
+      "Request body must include 'query': a string of 1-300 characters."
+    );
+  }
+
+  const limit = req.body?.limit === undefined ? 10 : req.body.limit;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 20) {
+    return sendError(res, 400, "'limit' must be an integer from 1 to 20.");
+  }
+
+  const result = await runAi(res, () => semanticSearchService.semanticSearch(query.trim(), limit));
+  if (result) {
+    res.json(result);
+  }
 }

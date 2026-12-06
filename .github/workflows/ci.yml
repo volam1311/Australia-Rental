@@ -1,3 +1,8 @@
+# Client: lint, production build, and upload dist.
+# API: boot against MySQL 8.4. The CAB230 suite runs when server/dump.sql is
+# on the runner. That file is gitignored; set the DUMP_SQL_URL secret to a
+# private URL for the dump to run the suite on GitHub.
+
 name: CI
 
 on:
@@ -5,7 +10,7 @@ on:
   pull_request:
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
@@ -44,7 +49,7 @@ jobs:
           if-no-files-found: error
 
   api:
-    name: API boot and integration tests
+    name: API
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -76,17 +81,6 @@ jobs:
             server/package-lock.json
             rentalapi-tests/package-lock.json
 
-      - name: Install MySQL client
-        run: sudo apt-get update && sudo apt-get install -y default-mysql-client
-
-      - name: Install server dependencies
-        working-directory: server
-        run: npm ci
-
-      - name: Install API test dependencies
-        working-directory: rentalapi-tests
-        run: npm ci
-
       - name: Download course dump when DUMP_SQL_URL is set
         env:
           DUMP_SQL_URL: ${{ secrets.DUMP_SQL_URL }}
@@ -94,7 +88,17 @@ jobs:
           if [[ -f server/dump.sql || -z "$DUMP_SQL_URL" ]]; then
             exit 0
           fi
-          curl --fail --silent --show-error --location --output server/dump.sql "$DUMP_SQL_URL"
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 2 \
+            --output server/dump.sql "$DUMP_SQL_URL"
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Install API test dependencies
+        if: hashFiles('server/dump.sql') != ''
+        working-directory: rentalapi-tests
+        run: npm ci
 
       - name: Boot API and run tests when the dump is present
         run: bash .github/scripts/api-ci.sh

@@ -23,6 +23,7 @@ Before finishing:
 - Commit all your work on your branch with a conventional commit message ending in:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
 - Leave the worktree clean (`git status` empty).
+- Pushing is the parent's job, not yours: after each wave the parent pushes the integration branch to GitHub and confirms the CI workflow passes before starting the next wave.
 
 Final report, exactly four fields:
 1. **Branch**

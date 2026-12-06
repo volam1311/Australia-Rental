@@ -3819,6 +3819,211 @@
         }
       }
     },
+    "/ai/semantic-search": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Semantic (vibe) search over listing text",
+        "description": "Embeds the query locally, ranks listings by cosine similarity against a prebuilt index (npm run build-index), then optionally re-ranks the top candidates with the AI model and adds a short reason. Without OPENROUTER_API the vector results are returned with mock: true. If re-ranking fails, vector order is returned with rerank: \"unavailable\".",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "examples": [
+                      "quiet studio near the beach"
+                    ]
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "default": 10
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ranked matches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "score": {
+                            "type": "number",
+                            "examples": [
+                              0.5865
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "Only present when the model re-ranked the results."
+                          },
+                          "rental": {
+                            "type": "object",
+                            "description": "Same shape as a /rentals/search row.",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "rent": {
+                                "type": "integer"
+                              },
+                              "propertyType": {
+                                "type": "string"
+                              },
+                              "latitude": {
+                                "type": "number"
+                              },
+                              "longitude": {
+                                "type": "number"
+                              },
+                              "postcode": {
+                                "type": "integer"
+                              },
+                              "state": {
+                                "type": "string"
+                              },
+                              "suburb": {
+                                "type": "string"
+                              },
+                              "bathrooms": {
+                                "type": "integer"
+                              },
+                              "bedrooms": {
+                                "type": "integer"
+                              },
+                              "parkingSpaces": {
+                                "type": "integer"
+                              },
+                              "averageRating": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "numRatings": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "mock": {
+                      "type": "boolean"
+                    },
+                    "rerank": {
+                      "type": "string",
+                      "enum": [
+                        "unavailable"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query or limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Request body must include 'query': a string of 1-300 characters."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Too many AI requests, please try again later."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The semantic index has not been built.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "boolean",
+                      "examples": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "Semantic search index not built. Run npm run build-index in server/."
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ai/draft-rating-comment/{id}": {
       "post": {
         "tags": [

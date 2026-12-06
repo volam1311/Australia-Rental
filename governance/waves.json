@@ -65,7 +65,7 @@
       "after": [
         3
       ],
-      "status": "running",
+      "status": "merged",
       "integrator": [
         "Resolve README.md yourself. T9 and T11 both edit it; T11 only appends a Docker section.",
         "Confirm the OpenAPI document includes the T6 and T7 routes and that existing CAB230 paths are unchanged."

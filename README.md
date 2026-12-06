@@ -91,6 +91,7 @@ The `/ai/*` endpoints call [OpenRouter](https://openrouter.ai) from the server. 
 - **Latency:** real responses from the free model usually take 10 to 15 seconds (the server times out at 30 s). If the free model is rate-limited upstream you get `503`, and other provider failures return `502`.
 - **Rate limit:** `/ai/*` has its own per-IP limit (`AI_RATE_LIMIT_MAX` requests per `AI_RATE_LIMIT_WINDOW_MS`, default 20 per 10 minutes) on top of the global limit. Over the limit you get `429`.
 - Model output is never trusted directly. Search filters are validated against the same allowlists as `GET /rentals/search`, and listing text is sent to the model as untrusted data.
+- **Vibe search (`POST /ai/semantic-search`):** fuzzy matching over listing text ("quiet studio near the beach"). It uses local embeddings (`@xenova/transformers`, `all-MiniLM-L6-v2`, downloaded once, about 23 MB) and an index you build once: `cd server && npm run build-index` (about 6 minutes, writes the gitignored `server/data/embeddings.json`, about 18 MB). Without the index the endpoint returns `503`. With a key, the top candidates are re-ranked by the model with a one-line reason; if that fails or times out you still get the vector results with `"rerank": "unavailable"`. Without a key it returns vector results with `"mock": true`.
 
 ## CI
 
@@ -132,14 +133,17 @@ The `/ai/*` endpoints call [OpenRouter](https://openrouter.ai) from the server. 
   - `server/dump.sql`: the course dump. It is loaded into the `db` volume the first time the stack starts, then `server/migrations/001_favourites.sql` runs.
   - `server/key.pem` and `server/cert.pem`: the self-signed HTTPS cert, mounted read-only into the API container. The container runs as a non-root user, so `key.pem` must be readable (e.g. `chmod 644 server/key.pem` on Linux).
   - `server/.env`: loaded with `env_file`. Compose overrides `DB_HOST=db`, `DB_PORT=3306`, `DB_NAME=rentals`, `DB_USER=root`, `DB_PASSWORD` (set to `MYSQL_ROOT_PASSWORD`) and `CORS_ORIGIN=http://localhost:8080,http://localhost:5173`. Everything else (`JWT_SECRET`, `ENABLE_DEBUG_ROUTES`, `OPENROUTER_*`, rate limits) comes from the file.
-- A MySQL root password for the container in `MYSQL_ROOT_PASSWORD`. Export it in your shell or put `MYSQL_ROOT_PASSWORD=...` in a root-level `.env` file (gitignored). Compose refuses to start without it.
+- `MYSQL_ROOT_PASSWORD=...` in `server/.env`: the root password for the MySQL container. Both containers read it from that file (the API uses it as `DB_PASSWORD`), so you don't need to export it or create a root `.env`. If it is missing, the API container exits with "Set MYSQL_ROOT_PASSWORD in server/.env".
 
 ### Run
 
+Start Docker Desktop first, then:
+
 ```bash
-export MYSQL_ROOT_PASSWORD=pick-a-password
 docker compose up --build
 ```
+
+MySQL only reads `MYSQL_ROOT_PASSWORD` when the `db-data` volume is first created. If you change it later, run `docker compose down -v` to recreate the volume.
 
 The first start takes a minute or so while MySQL imports the dump. The API waits until the database is healthy.
 
