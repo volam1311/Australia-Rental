@@ -12,6 +12,7 @@ import RequireAuth from "./components/auth/RequireAuth";
 import { AuthProvider } from "./contexts/AuthContext.jsx";
 import NotFound from "./pages/NotFound";
 import RedirectRentalFromSearch from "./pages/RedirectRentalFromSearch";
+import CompareRentals from "./pages/CompareRentals";
 
 function App() {
   return (
@@ -26,6 +27,7 @@ function App() {
               element={<RedirectRentalFromSearch />}
             />
             <Route path="/rentals/:id" element={<RentalDetail />} />
+            <Route path="/compare" element={<CompareRentals />} />
             <Route path="/about" element={<About />} />
             <Route element={<RequireAuth />}>
               <Route path="/rated-rentals" element={<RatedRentals />} />

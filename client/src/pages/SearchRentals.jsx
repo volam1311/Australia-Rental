@@ -4,6 +4,29 @@ import SearchFilters from "../components/search/SearchFilters";
 import RentalsTable from "../components/search/RentalsTable";
 import PaginationControls from "../components/search/PaginationControls";
 import { apiFetch } from "../utils/apiFetch";
+import AskAiSearch from "../components/ai/AskAiSearch";
+import CompareTray from "../components/ai/CompareTray";
+import { mergeAiFilters } from "../components/ai/aiFilters";
+
+const DEFAULT_FILTERS = {
+  title: "",
+  state: "",
+  postcode: "",
+  suburb: "",
+  propertyTypes: [],
+  minimumRent: "",
+  maximumRent: "",
+  minimumBedrooms: "",
+  maximumBedrooms: "",
+  minimumBathrooms: "",
+  maximumBathrooms: "",
+  minimumParking: "",
+  maximumParking: "",
+  minimumRating: "",
+  maximumRating: "",
+  sortBy: "id",
+  sortOrder: "asc",
+};
 
 
 function normalizeFiltersToParams(filters) {
@@ -43,46 +66,10 @@ function SearchRentals() {
   const [propertyTypes, setPropertyTypes] = useState([]);
   const [loadingMeta, setLoadingMeta] = useState(true);
 
-  const [filters, setFilters] = useState({
-    title: "",
-    state: "",
-    postcode: "",
-    suburb: "",
-    propertyTypes: [],
-    minimumRent: "",
-    maximumRent: "",
-    minimumBedrooms: "",
-    maximumBedrooms: "",
-    minimumBathrooms: "",
-    maximumBathrooms: "",
-    minimumParking: "",
-    maximumParking: "",
-    minimumRating: "",
-    maximumRating: "",
-    sortBy: "id",
-    sortOrder: "asc",
-  });
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
 
   const [activeSearchParams, setActiveSearchParams] = useState(() =>
-    normalizeFiltersToParams({
-      title: "",
-      state: "",
-      postcode: "",
-      suburb: "",
-      propertyTypes: [],
-      minimumRent: "",
-      maximumRent: "",
-      minimumBedrooms: "",
-      maximumBedrooms: "",
-      minimumBathrooms: "",
-      maximumBathrooms: "",
-      minimumParking: "",
-      maximumParking: "",
-      minimumRating: "",
-      maximumRating: "",
-      sortBy: "id",
-      sortOrder: "asc",
-    })
+    normalizeFiltersToParams(DEFAULT_FILTERS)
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -130,6 +117,15 @@ function SearchRentals() {
     setActiveSearchParams(normalizeFiltersToParams(filters));
   }
 
+  // Ask AI: replace the filters with the AI's (unreturned fields reset) and search from page 1.
+  function applyAiFilters(aiFilters) {
+    const next = mergeAiFilters(aiFilters, DEFAULT_FILTERS);
+    setFilters(next);
+    setError("");
+    setPage(1);
+    setActiveSearchParams(normalizeFiltersToParams(next));
+  }
+
   function updateFilter(key, value) {
     setFilters((prev) => ({ ...prev, [key]: value }));
     // Sorting is applied server-side, so refetch from page 1 as soon as it changes
@@ -166,6 +162,8 @@ function SearchRentals() {
         </button>
       </div>
 
+      <AskAiSearch onApply={applyAiFilters} />
+
       <SearchFilters
         states={states}
         propertyTypes={propertyTypes}
@@ -174,6 +172,8 @@ function SearchRentals() {
         updateFilter={updateFilter}
         togglePropertyType={togglePropertyType}
       />
+
+      <CompareTray className="mt-6" />
 
       <section className="mt-8">
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
