@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState } from "react";
-import { API_URL } from "../config/api";
+import { apiFetch } from "../utils/apiFetch";
 
 const AuthContext = createContext(null);
 
@@ -13,25 +13,18 @@ export function AuthProvider({ children }) {
   const isAuthed = Boolean(token);
 
   async function login({ email: nextEmail, password }) {
-    const res = await fetch(`${API_URL}/user/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: nextEmail, password }),
-    });
-    if (!res.ok) {
-      let message = "";
-      try {
-        const payload = await res.json();
-        message = payload?.message || "";
-      } catch {
-        // ignore
+    let payload;
+    try {
+      payload = await apiFetch("/user/login", {
+        method: "POST",
+        body: { email: nextEmail, password },
+      });
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        throw new Error(err.payload?.message || "Invalid email or password");
       }
-      if (res.status === 401 || res.status === 403) {
-        throw new Error(message || "Invalid email or password");
-      }
-      throw new Error(message || `HTTP error: ${res.status}`);
+      throw err;
     }
-    const payload = await res.json();
     const nextToken = payload?.token;
     if (!nextToken) throw new Error("Login did not return a token");
     localStorage.setItem(STORAGE_KEY, nextToken);
@@ -41,22 +34,10 @@ export function AuthProvider({ children }) {
   }
 
   async function register({ email, password }) {
-    const res = await fetch(`${API_URL}/user/register`, {
+    await apiFetch("/user/register", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: { email, password },
     });
-    if (!res.ok) {
-      let message = "";
-      try {
-        const payload = await res.json();
-        message = payload?.message || "";
-      } catch {
-        //ignore
-      }
-      throw new Error(message || `HTTP error: ${res.status}`);
-    }
-    await res.json().catch(() => null);
   }
 
   function logout() {

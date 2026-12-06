@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { API_URL } from "../config/api";
+import { apiFetch } from "../utils/apiFetch";
 
 
 function formatDateTime(value) {
@@ -42,24 +42,17 @@ export default function RatedRentals() {
       setLoading(true);
       setError("");
       try {
-        const res = await fetch(`${API_URL}/ratings?page=${encodeURIComponent(page)}`, {
-          method: "GET",
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-        const p = await res.json();
+        const p = await apiFetch(`/ratings?page=${encodeURIComponent(page)}`, { token });
         if (!alive) return;
-        setPayload(p);
+        setPayload(p || { data: [], pagination: null });
 
-        const ids = Array.from(new Set((p.data || []).map((x) => x.rentalId)));
+        const ids = Array.from(new Set((p?.data || []).map((x) => x.rentalId)));
         const missing = ids.filter((id) => rentalById[id] === undefined);
         if (missing.length) {
           const pairs = await Promise.all(
             missing.map(async (id) => {
               try {
-                const rRes = await fetch(`${API_URL}/rentals/${encodeURIComponent(id)}`);
-                if (!rRes.ok) throw new Error(`HTTP error: ${rRes.status}`);
-                const r = await rRes.json();
+                const r = await apiFetch(`/rentals/${encodeURIComponent(id)}`);
                 return [id, r];
               } catch {
                 return [id, null];
@@ -75,7 +68,7 @@ export default function RatedRentals() {
         }
       } catch (err) {
         if (!alive) return;
-        if (err?.message?.includes("401") || err?.message?.includes("403")) {
+        if (err?.status === 401 || err?.status === 403) {
           setError("Your session has expired. Please log in again.");
         } else {
           setError(err?.message || "Failed to load ratings");

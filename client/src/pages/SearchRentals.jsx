@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import SearchFilters from "../components/search/SearchFilters";
 import RentalsTable from "../components/search/RentalsTable";
 import PaginationControls from "../components/search/PaginationControls";
-import { API_URL } from "../config/api";
+import { apiFetch } from "../utils/apiFetch";
 
 
 function normalizeFiltersToParams(filters) {
@@ -103,13 +103,10 @@ function SearchRentals() {
     async function loadMeta() {
       setLoadingMeta(true);
       try {
-        const [sRes, pRes] = await Promise.all([
-          fetch(`${API_URL}/rentals/states`),
-          fetch(`${API_URL}/rentals/property-types`),
+        const [s, p] = await Promise.all([
+          apiFetch("/rentals/states"),
+          apiFetch("/rentals/property-types"),
         ]);
-        if (!sRes.ok) throw new Error(`HTTP error: ${sRes.status}`);
-        if (!pRes.ok) throw new Error(`HTTP error: ${pRes.status}`);
-        const [s, p] = await Promise.all([sRes.json(), pRes.json()]);
         if (!alive) return;
         setStates(s);
         setPropertyTypes(p);
